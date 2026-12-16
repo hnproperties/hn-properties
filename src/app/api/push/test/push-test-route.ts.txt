@@ -1,0 +1,43 @@
+import { ok, route } from '@/lib/api';
+import { badRequest } from '@/lib/errors';
+import { getCurrentUser } from '@/lib/auth';
+import { currentOwner } from '@/lib/owner-session';
+import { sendPushToUsers, sendPushToOwners } from '@/lib/push';
+
+export const dynamic = 'force-dynamic';
+
+/**
+ * Diagnostic only — sends a real push to whichever identity is signed in on
+ * this device, immediately, so we can test actual delivery (sound, heads-up,
+ * lock-screen wake) without waiting for a real lead/enquiry/reminder to occur
+ * naturally. Uses `kind: 'REMINDER'` so it exercises the strongest alert path
+ * (requireInteraction, vibrate, the Dismiss action) end to end.
+ *
+ * Not linked from anywhere in the UI — hit it directly by URL while signed in.
+ * Safe to delete once notifications are confirmed working.
+ */
+async function handler() {
+  const user = await getCurrentUser();
+  const owner = user ? null : await currentOwner();
+  if (!user && !owner) throw badRequest('Sign in first, then call this.');
+
+  const payload = {
+    title: '🔔 Test notification',
+    body: 'If you see this with sound and it woke your screen, push notifications are working correctly.',
+    href: '/',
+    tag: 'push-test',
+    kind: 'REMINDER',
+  };
+
+  if (user) await sendPushToUsers([user.id], payload);
+  else await sendPushToOwners([owner!.id], payload);
+
+  return ok({ sent: true, as: user ? 'staff' : 'owner' });
+}
+
+// GET too, purely so this can be triggered by just visiting the URL on a
+// phone — a plain browser navigation is a GET, and typing a URL is the only
+// realistic way to fire this manually during testing. Still requires being
+// signed in, same as the POST version.
+export const GET = route(handler);
+export const POST = route(handler);
