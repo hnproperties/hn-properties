@@ -10277,6 +10277,8 @@ com.google.j2objc.annotations.WeakOuter
 com.google.thirdparty.publicsuffix.PublicSuffixPatterns
 com.google.thirdparty.publicsuffix.PublicSuffixType
 com.google.thirdparty.publicsuffix.TrieParser
+in.co.hnproperties.core.DelegationService:
+    private static final java.lang.String CHANNEL_ID
 in.co.hnproperties.core.R$bool
 in.co.hnproperties.core.R$color
 in.co.hnproperties.core.R$drawable

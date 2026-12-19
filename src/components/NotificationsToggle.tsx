@@ -25,7 +25,7 @@ const COPY = {
       'Get a quiet alert on this device when one of your properties is verified, published, or needs something from you. You can turn this off any time.',
     on: 'You will get alerts for your properties on this device.',
     off: 'Turn on to hear about your properties without checking the site.',
-    denied: 'Notifications are blocked for this site. Allow them in your browser settings, then try again.',
+    denied: 'Notifications are blocked. On your phone, open Settings → Apps → HN Properties → Notifications and turn them on (in a browser, allow them in the site settings), then reopen.',
     unsupported: 'This device or browser can’t show notifications. On iPhone, add the app to your home screen first.',
   },
   STAFF: {
@@ -34,7 +34,7 @@ const COPY = {
       'Get a push when a new lead, submission, or owner request arrives — even with HN Core closed. Each person turns this on for their own phone.',
     on: 'This device will buzz for new leads, submissions and owner requests.',
     off: 'Turn on so the desk reaches you when the app is closed.',
-    denied: 'Notifications are blocked. Allow them for this site in the browser, then try again.',
+    denied: 'Notifications are blocked. Open Settings → Apps → HN Core → Notifications, turn them on, then reopen the app.',
     unsupported: 'This device or browser can’t show notifications here.',
   },
 } as const;
