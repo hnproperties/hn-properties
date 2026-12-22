@@ -26,6 +26,7 @@ export type PublicQuery = {
   ready?: string;
   verified?: string;
   featured?: string;
+  hot?: string; // 'true' = only live Hot Deals (used by the Android app)
   sort?: string;
   page?: string;
 };
@@ -107,6 +108,11 @@ export function buildPublicWhere(query: PublicQuery): Prisma.ListingWhereInput {
   const max = numeric(query.max);
   if (min || max) and.push({ price: { gte: min, lte: max } });
   if (query.featured === 'true') and.push({ isFeatured: true });
+  // Same rule as the website's Hot Deals shelf (lib/public-data getHotDeals): a deal
+  // with no end date runs until it is unticked; one with a date drops off once it passes.
+  if (query.hot === 'true') {
+    and.push({ isHotDeal: true, OR: [{ hotDealUntil: null }, { hotDealUntil: { gte: new Date() } }] });
+  }
 
   if (query.q) {
     const term = query.q.trim();
