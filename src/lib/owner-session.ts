@@ -1,5 +1,5 @@
 import 'server-only';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { prisma } from './prisma';
 import { OWNER_COOKIE, readOwnerToken } from './owner-token';
 
@@ -20,6 +20,17 @@ export { OWNER_COOKIE, createOwnerToken, readOwnerToken, ownerCookieOptions } fr
 export type { OwnerSession } from './owner-token';
 
 /**
+ * The owner token from the request: the website's cookie, or — for the Android app,
+ * which has no browser cookies — an `Authorization: Bearer <token>` header carrying
+ * the same signed token. Either way it goes through the same verification below.
+ */
+function requestOwnerToken(): string | undefined {
+  const auth = headers().get('authorization');
+  if (auth?.startsWith('Bearer ')) return auth.slice('Bearer '.length).trim() || undefined;
+  return cookies().get(OWNER_COOKIE)?.value;
+}
+
+/**
  * The signed-in owner, re-read from the database on every call.
  *
  * The token is not trusted beyond identity. Whether the account is still active,
@@ -31,7 +42,7 @@ export type { OwnerSession } from './owner-token';
  * that matters.
  */
 export async function currentOwner() {
-  const token = cookies().get(OWNER_COOKIE)?.value;
+  const token = requestOwnerToken();
   const session = await readOwnerToken(token);
   if (!session) return null;
 
