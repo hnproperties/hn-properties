@@ -1245,6 +1245,7 @@ model OwnerAccount {
 
   requests  OwnerStatusRequest[]
   pushSubscriptions PushSubscription[]
+  appDevices AppDevice[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -1277,4 +1278,30 @@ model OwnerStatusRequest {
 
   @@index([state, createdAt])
   @@index([propertyId])
+}
+
+/// An install of the native Android app registered for Firebase push (FCM).
+///
+/// Separate from PushSubscription, which holds browser (Web Push) subscriptions:
+/// an FCM token is a different kind of address with a different sender, and mixing
+/// the two in one table would mean every sender had to tell them apart.
+model AppDevice {
+  id         String   @id @default(cuid())
+  /// Firebase registration token. Rotates occasionally; the app re-registers.
+  token      String   @unique
+  platform   String   @default("android")
+  /// Which app: 'properties' (the marketplace) for now.
+  app        String   @default("properties")
+  /// Broadcasts this device opted into: 'LISTINGS' | 'HOT_DEALS'.
+  categories String[] @default([])
+
+  /// Set while an owner is signed in on the device, for "your property" updates.
+  ownerAccountId String?
+  ownerAccount   OwnerAccount? @relation(fields: [ownerAccountId], references: [id], onDelete: SetNull)
+
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+
+  @@index([ownerAccountId])
+  @@index([categories])
 }

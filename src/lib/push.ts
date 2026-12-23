@@ -15,6 +15,7 @@
 
 import webpush from 'web-push';
 import { prisma } from './prisma';
+import { sendFcmToCategory, sendFcmToOwners } from './fcm';
 
 export type PushPayload = {
   title: string;
@@ -63,7 +64,8 @@ export async function sendPushToOwners(ownerAccountIds: string[], payload: PushP
     select: { id: true, endpoint: true, p256dh: true, auth: true },
   });
 
-  await deliverAndPrune(subs, payload);
+  // Browser subscriptions and Android app installs, side by side.
+  await Promise.all([deliverAndPrune(subs, payload), sendFcmToOwners(unique, payload)]);
 }
 
 /**
@@ -79,7 +81,7 @@ export async function sendPushToVisitors(category: string, payload: PushPayload)
     select: { id: true, endpoint: true, p256dh: true, auth: true },
   });
 
-  await deliverAndPrune(subs, payload);
+  await Promise.all([deliverAndPrune(subs, payload), sendFcmToCategory(category, payload)]);
 }
 
 // ─── Internal ────────────────────────────────────────────────────────────────
