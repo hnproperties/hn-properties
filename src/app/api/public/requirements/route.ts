@@ -6,6 +6,7 @@ import { tooMany } from '@/lib/errors';
 import { nextCode } from '@/lib/ids';
 import { hashIp, notify } from '@/lib/audit';
 import { recomputeMatchesForRequirement } from '@/lib/matching';
+import { findCategoryBySlug } from '@/lib/category-lookup';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,7 +38,7 @@ export const POST = route(async (req: NextRequest) => {
       },
     }));
 
-  const category = input.categorySlug ? await prisma.propertyCategory.findUnique({ where: { slug: input.categorySlug } }) : null;
+  const category = await findCategoryBySlug(input.categorySlug);
 
   const requirement = await prisma.requirement.create({
     data: {

@@ -10,6 +10,7 @@ import { nextCode, nextPropertyCode, slugify } from '@/lib/ids';
 import { hashIp, notify, activity } from '@/lib/audit';
 import { site } from '@/lib/constants';
 import { parseMapLink } from '@/lib/geo';
+import { findCategoryBySlug } from '@/lib/category-lookup';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,7 +30,7 @@ export const POST = route(async (req: NextRequest) => {
   if (recent >= 3) throw tooMany('We already have your submission — our team will call you shortly');
 
   const [category, fallbackLocation] = await Promise.all([
-    input.categorySlug ? prisma.propertyCategory.findUnique({ where: { slug: input.categorySlug } }) : null,
+    findCategoryBySlug(input.categorySlug),
     prisma.location.findFirst({ where: { type: 'CITY' }, orderBy: { sortOrder: 'asc' } }),
   ]);
   const categoryId = category?.id ?? (await prisma.propertyCategory.findFirst({ where: { isActive: true } }))?.id;
@@ -110,35 +111,52 @@ export const POST = route(async (req: NextRequest) => {
 
   const account = await currentOwner();
 
-  const owner =
-    (await prisma.owner.findFirst({ where: { phone: input.phone } })) ??
-    (await prisma.owner.create({
-      data: {
-        code: await nextCode('OWN'),
-        name: input.name,
-        phone: input.phone,
-        whatsapp: input.whatsapp,
-        email: input.email,
-        sourceType: 'WEBSITE',
-        sourceDetail: 'Owner submission',
-        notes: input.preferredTime ? `Prefers contact: ${input.preferredTime}` : undefined,
-      },
-    }));
-
   /*
-   * Tie the signed-in account to the owner record this submission created.
+   * Which owner record the property belongs to.
    *
-   * Doing it here rather than by matching emails later is the reliable version:
-   * the person is signed in and submitting, so there is no guessing about whose
-   * property this is, and it appears under "Your Listed Properties" immediately.
+   * A signed-in account that is already linked to an owner record lists under that
+   * record — it is the same person, whatever number they typed this time. Before,
+   * the property went to whichever owner matched the typed phone number, so an
+   * account linked to one record could submit a property that landed on another
+   * and never appeared under "My properties".
    *
-   * The guard matters. Owners are found by phone, so without it someone could type
-   * a number that already belongs to another owner and take over their record —
-   * along with every property and contact detail on it. A record already claimed by
-   * a different account is left exactly as it is; the property is still created and
-   * staff can sort out the overlap, which is rare and wants a human anyway.
+   * For an account not yet linked, a phone match is used only if no other account
+   * has already claimed that record; otherwise a fresh owner record is created for
+   * this account (staff can merge the two later). Either way the person sees the
+   * property they just listed.
    */
-  if (account) {
+  // A new owner number is only taken when a new record is actually created.
+  const newOwnerData = async () => ({
+    code: await nextCode('OWN'),
+    name: input.name,
+    phone: input.phone,
+    whatsapp: input.whatsapp,
+    email: input.email,
+    sourceType: 'WEBSITE' as const,
+    sourceDetail: 'Owner submission',
+    notes: input.preferredTime ? `Prefers contact: ${input.preferredTime}` : undefined,
+  });
+
+  const linkedOwner = account?.ownerId
+    ? await prisma.owner.findUnique({ where: { id: account.ownerId } })
+    : null;
+
+  let phoneOwner = linkedOwner ? null : await prisma.owner.findFirst({ where: { phone: input.phone } });
+  if (phoneOwner && account) {
+    const claimedByOther = await prisma.ownerAccount.findFirst({
+      where: { ownerId: phoneOwner.id, NOT: { id: account.id } },
+      select: { id: true },
+    });
+    if (claimedByOther) phoneOwner = null;
+  }
+
+  const owner =
+    linkedOwner ??
+    phoneOwner ??
+    (await prisma.owner.create({ data: await newOwnerData() }));
+
+  // Link the account to that record if it isn't linked to one yet.
+  if (account && !account.ownerId) {
     const claimed = await prisma.ownerAccount.findFirst({
       where: { ownerId: owner.id },
       select: { id: true },
