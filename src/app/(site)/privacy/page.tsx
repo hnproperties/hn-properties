@@ -21,6 +21,17 @@ export default function PrivacyPage() {
         </section>
 
         <section>
+          <h2 className="display text-xl text-[var(--ink)]">In the HN Properties app</h2>
+          <p className="mt-2">
+            If you sign in with Google, we receive your name, email address and profile photo. When you
+            list a property we receive the photos you choose and, only if you add it, the
+            property&apos;s location. If you turn on notifications, we store a notification token for your
+            phone, which Google&apos;s Firebase service uses to deliver them. The app does not track
+            your location in the background and shows no advertising.
+          </p>
+        </section>
+
+        <section>
           <h2 className="display text-xl text-[var(--ink)]">How we use it</h2>
           <p className="mt-2">
             We use your details to respond to your enquiry, match you against available property,
@@ -52,6 +63,10 @@ export default function PrivacyPage() {
           <p className="mt-2">
             You can ask us what we hold about you, ask for a correction, or ask us to delete your
             details. Call {site.phone} or write to us and we will act on it.
+          </p>
+          <p className="mt-2">
+            You can delete your account yourself in the app, under Account, or on the{' '}
+            <a className="underline" href="/delete-account">delete account page</a>.
           </p>
         </section>
 
