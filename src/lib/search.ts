@@ -36,6 +36,12 @@ const numeric = (v?: string) => {
   return Number.isFinite(n) && n > 0 ? n : undefined;
 };
 
+/** Square feet in each unit a property can be measured in. A bigha differs from place to place; 12,000 is the usual figure for Madhya Pradesh. */
+const SQFT_PER_UNIT: Record<string, number> = { SQFT: 1, SQYD: 9, SQM: 10.7639104, ACRE: 43560, HECTARE: 107639.104, BIGHA: 12000 };
+
+/** Property types that have bedrooms: flats, houses, villas, builder floors and farmhouses, but not warehouses. */
+const hasRooms = (slug: string) => !slug.includes('warehouse') && /flat|apartment|house|villa|builder/.test(slug);
+
 /**
  * One filter builder, shared by the /buy and /rent pages, the public API and the
  * sitemap — so a listing can never be visible on one surface and hidden on another.
@@ -54,10 +60,15 @@ export function buildPublicWhere(query: PublicQuery): Prisma.ListingWhereInput {
   // beds is a minimum, bedsMax an upper bound — together they express "exactly 3 BHK"
   // or "up to 20 rooms" without needing two different filters.
   if (query.beds || query.bedsMax) {
-    property.bedrooms = {
+    const rooms = {
       gte: query.beds ? Number(query.beds) : undefined,
       lte: query.bedsMax ? Number(query.bedsMax) : undefined,
     };
+    // "A 3 BHK house, or a plot": the bedroom count applies to the homes only. Without
+    // this every plot would vanish, because a plot never has a bedroom count.
+    const roomless = (query.category ?? '').split(',').map((s) => s.trim()).filter((s) => s && !hasRooms(s));
+    if (roomless.length) and.push({ OR: [{ property: { bedrooms: rooms } }, { property: { category: { slug: { in: roomless } } } }] });
+    else property.bedrooms = rooms;
   }
   if (query.baths) property.bathrooms = { gte: Number(query.baths) };
   if (query.furnishing) property.furnishing = query.furnishing as any;
@@ -78,8 +89,19 @@ export function buildPublicWhere(query: PublicQuery): Prisma.ListingWhereInput {
   const areaMin = numeric(query.areaMin);
   const areaMax = numeric(query.areaMax);
   if (areaMin || areaMax) {
-    const range = { gte: areaMin, lte: areaMax };
-    property.OR = [{ builtUpArea: range }, { carpetArea: range }, { plotArea: range }];
+    // The range always arrives in square feet, but each property keeps the unit it was
+    // entered in, so 45 acres is stored as 45. Compare every unit in its own terms.
+    property.OR = Object.entries(SQFT_PER_UNIT).map(([unit, sqft]) => {
+      const slack = sqft === 1 ? 0 : 0.0005; // rounding in the conversion must not drop an exact match
+      const range = {
+        gte: areaMin ? (areaMin / sqft) * (1 - slack) : undefined,
+        lte: areaMax ? (areaMax / sqft) * (1 + slack) : undefined,
+      };
+      return {
+        areaUnit: unit as any,
+        OR: [{ builtUpArea: range }, { carpetArea: range }, { superBuiltArea: range }, { plotArea: range }],
+      };
+    });
   }
 
   if (query.location) {
