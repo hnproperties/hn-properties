@@ -24,6 +24,16 @@ const TARGET_MAX = 200 * 1024;
 const SKIP_BELOW = 200 * 1024;
 const MAX_EDGE = 1600;
 
+/**
+ * WebP keeps clearly more detail than JPEG in the same 200 KB, and the server stores
+ * a file that is already under the ceiling untouched, so the photo is compressed only
+ * once. Safari cannot write WebP; there a light, high-quality JPEG is sent instead and
+ * the server makes the final WebP. Squeezing it to 200 KB here first would throw away
+ * detail that the server could have kept.
+ */
+const JPEG_CEILING = 900 * 1024;
+type Format = 'image/webp' | 'image/jpeg';
+
 /** Bounds for the quality search. The top is short of 1.0: JPEG at 1.0 spends a lot of bytes on nothing anyone can see. */
 const QUALITY_MIN = 0.35;
 const QUALITY_MAX = 0.95;
@@ -51,8 +61,8 @@ function loadImage(file: File): Promise<HTMLImageElement> {
   });
 }
 
-function toBlob(canvas: HTMLCanvasElement, quality: number): Promise<Blob | null> {
-  return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+function toBlob(canvas: HTMLCanvasElement, quality: number, format: Format): Promise<Blob | null> {
+  return new Promise((resolve) => canvas.toBlob(resolve, format, quality));
 }
 
 function draw(img: HTMLImageElement, width: number, height: number): HTMLCanvasElement | null {
@@ -74,8 +84,8 @@ function draw(img: HTMLImageElement, width: number, height: number): HTMLCanvasE
  * lose detail. Otherwise it halves the interval repeatedly, keeping the best
  * result that fits and remembering the smallest overall in case none does.
  */
-async function bestUnderCeiling(canvas: HTMLCanvasElement, ceiling: number) {
-  const top = await toBlob(canvas, QUALITY_MAX);
+async function bestUnderCeiling(canvas: HTMLCanvasElement, ceiling: number, format: Format) {
+  const top = await toBlob(canvas, QUALITY_MAX, format);
   if (!top) return null;
   if (top.size <= ceiling) return { blob: top, quality: QUALITY_MAX, fits: true };
 
@@ -86,7 +96,7 @@ async function bestUnderCeiling(canvas: HTMLCanvasElement, ceiling: number) {
 
   for (let step = 0; step < SEARCH_STEPS; step += 1) {
     const quality = (low + high) / 2;
-    const blob = await toBlob(canvas, quality);
+    const blob = await toBlob(canvas, quality, format);
     if (!blob) break;
 
     if (blob.size < smallest.blob.size) smallest = { blob, quality };
@@ -104,7 +114,7 @@ async function bestUnderCeiling(canvas: HTMLCanvasElement, ceiling: number) {
 }
 
 /**
- * Returns a compressed JPEG, or the original file when it is already small
+ * Returns a compressed photo, or the original file when it is already small
  * enough, is not an image, or anything goes wrong. Compression is a nicety —
  * it must never be the reason an upload fails.
  */
@@ -121,7 +131,14 @@ export async function compressImage(file: File): Promise<File> {
     const canvas = draw(img, width, height);
     if (!canvas) return file;
 
-    let result = await bestUnderCeiling(canvas, TARGET_MAX);
+    // A browser that cannot write WebP hands back a PNG instead, so ask once and look.
+    const probe = document.createElement('canvas');
+    probe.width = probe.height = 1;
+    const writesWebp = (await toBlob(probe, 0.8, 'image/webp'))?.type === 'image/webp';
+    const format: Format = writesWebp ? 'image/webp' : 'image/jpeg';
+    const ceiling = writesWebp ? TARGET_MAX : JPEG_CEILING;
+
+    let result = await bestUnderCeiling(canvas, ceiling, format);
     if (!result) return file;
 
     /*
@@ -136,15 +153,15 @@ export async function compressImage(file: File): Promise<File> {
       height = Math.round(height * 0.75);
       const smaller = draw(img, width, height);
       if (!smaller) break;
-      const retry = await bestUnderCeiling(smaller, TARGET_MAX);
+      const retry = await bestUnderCeiling(smaller, ceiling, format);
       if (retry) result = retry;
     }
 
     // Never hand back something larger than what we were given.
     if (result.blob.size >= file.size) return file;
 
-    const name = file.name.replace(/\.[^.]+$/, '') + '.jpg';
-    return new File([result.blob], name, { type: 'image/jpeg', lastModified: Date.now() });
+    const name = file.name.replace(/\.[^.]+$/, '') + (writesWebp ? '.webp' : '.jpg');
+    return new File([result.blob], name, { type: format, lastModified: Date.now() });
   } catch {
     return file;
   }

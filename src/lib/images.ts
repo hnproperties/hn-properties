@@ -142,7 +142,8 @@ export async function processPhoto(input: ArrayBuffer | Buffer): Promise<Process
     meta &&
     buffer.byteLength <= PHOTO_CEILING &&
     (meta.width ?? 0) <= MAX_WIDTH &&
-    !meta.orientation; // a rotation tag still has to be applied, so those go through
+    !meta.orientation && // a rotation tag still has to be applied, so those go through
+    !meta.exif; // and camera notes can hold the exact place a photo was taken, which must not be public
 
   if (alreadyFine) {
     return {
@@ -160,7 +161,7 @@ export async function processPhoto(input: ArrayBuffer | Buffer): Promise<Process
 
   // Compression should never make a file worse: if the result is somehow larger
   // than what arrived, keep the original.
-  if (processed.bytes > buffer.byteLength && meta && (meta.width ?? 0) <= MAX_WIDTH) {
+  if (processed.bytes > buffer.byteLength && meta && !meta.exif && (meta.width ?? 0) <= MAX_WIDTH) {
     return {
       data: buffer,
       contentType: meta.format === 'png' ? 'image/png' : meta.format === 'webp' ? 'image/webp' : 'image/jpeg',
