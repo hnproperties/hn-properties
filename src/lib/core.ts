@@ -184,7 +184,7 @@ export function callJob(row: any, user: CurrentUser) {
 }
 
 /** Where to drive to. The exact place is private, so it needs the same permission as in the CRM. */
-function directionsTo(property: any, user: CurrentUser): string | null {
+export function directionsTo(property: any, user: CurrentUser): string | null {
   if (!property || !can(user, 'property.address.view')) return null;
   if (property.latitude != null && property.longitude != null) {
     return `https://www.google.com/maps/dir/?api=1&destination=${Number(property.latitude)},${Number(property.longitude)}`;
