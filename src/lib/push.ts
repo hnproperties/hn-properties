@@ -15,7 +15,7 @@
 
 import webpush from 'web-push';
 import { prisma } from './prisma';
-import { sendFcmToCategory, sendFcmToOwners } from './fcm';
+import { sendFcmToCategory, sendFcmToOwners, sendFcmToUsers } from './fcm';
 
 export type PushPayload = {
   title: string;
@@ -51,7 +51,7 @@ export async function sendPushToUsers(userIds: string[], payload: PushPayload): 
     select: { id: true, endpoint: true, p256dh: true, auth: true },
   });
 
-  await deliverAndPrune(subs, payload);
+  await Promise.all([deliverAndPrune(subs, payload), sendFcmToUsers(unique, payload)]);
 }
 
 /** Send to all registered devices for a list of owner account IDs. */

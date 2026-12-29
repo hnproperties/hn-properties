@@ -34,7 +34,7 @@ export const GET = route(async () => {
 
   const [
     lateCalls, lateVisits, callsToday, visitsToday, newLeads, allLeads, late, calls, trips, latest,
-    reviewIds, askingIds, wantIds, lateCallIds, lateVisitIds, sale, rent, hot, expiring,
+    reviewIds, askingIds, wantIds, lateCallIds, lateVisitIds, sale, rent, hot, expiring, unread,
   ] = await Promise.all([
     leads ? prisma.followUp.count({ where: { ...mine, isDone: false, dueAt: { lt: now } } }) : 0,
     visits ? prisma.siteVisit.count({ where: { ...myVisits, status: { in: OPEN_VISITS }, scheduledAt: { lt: today } } }) : 0,
@@ -65,6 +65,7 @@ export const GET = route(async () => {
       ? prisma.listing.count({ where: { ...stock, status: 'PUBLISHED', isHotDeal: true, OR: [{ hotDealUntil: null }, { hotDealUntil: { gte: now } }] } })
       : 0,
     seesStock ? prisma.listing.count({ where: { ...stock, status: 'PUBLISHED', expiresAt: { gte: now, lte: new Date(today.getTime() + 14 * DAY) } } }) : 0,
+    prisma.notification.count({ where: { userId: user.id, isRead: false } }),
   ]);
 
   return ok({
@@ -74,6 +75,7 @@ export const GET = route(async () => {
     marks: { review: ids(reviewIds), requests: ids(askingIds), wants: ids(wantIds), calendar: [...ids(lateCallIds), ...ids(lateVisitIds)] },
     leads: latest.map((l) => leadOf(l, now)),
     openLeads: allLeads,
+    unread,
     website: seesStock ? { sale, rent, hot, expiring } : null,
   });
 });

@@ -64,12 +64,19 @@ export const POST = route(async (req: NextRequest) => {
     },
   });
 
-  if (listing?.assignedToId) {
-    await notify([listing.assignedToId], {
+  // Whoever looks after the property, or the managers when nobody does.
+  const desk = listing?.assignedToId
+    ? [listing.assignedToId]
+    : (await prisma.user.findMany({
+        where: { isActive: true, role: { key: { in: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'] } } },
+        select: { id: true },
+      })).map((person) => person.id);
+  if (desk.length) {
+    await notify(desk, {
       kind: 'LEAD_NEW',
       title: `New enquiry: ${input.name}`,
-      body: listing.publicTitle,
-      href: `/crm/leads`,
+      body: listing?.publicTitle ?? input.message?.slice(0, 120),
+      href: `/crm/leads?id=${lead.id}`,
     });
   }
   // Tell the owner too, not just the desk — this was previously silent to them,

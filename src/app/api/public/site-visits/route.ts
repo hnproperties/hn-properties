@@ -67,8 +67,15 @@ export const POST = route(async (req: NextRequest) => {
     },
   });
 
-  if (listing.assignedToId) {
-    await notify([listing.assignedToId], {
+  // Whoever looks after the property, or the managers when nobody does.
+  const desk = listing.assignedToId
+    ? [listing.assignedToId]
+    : (await prisma.user.findMany({
+        where: { isActive: true, role: { key: { in: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'] } } },
+        select: { id: true },
+      })).map((person) => person.id);
+  if (desk.length) {
+    await notify(desk, {
       kind: 'VISIT_REQUESTED',
       title: `Site visit requested: ${input.name}`,
       body: listing.publicTitle,

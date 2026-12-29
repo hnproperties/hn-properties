@@ -139,6 +139,26 @@ export async function sendFcmToOwners(ownerAccountIds: string[], payload: PushPa
   }
 }
 
+/** The mark that ties an HN Core phone to the member of staff signed in on it. Kept with the device's categories. */
+export const staffMark = (userId: string) => `user:${userId}`;
+
+/** Staff signed in on the HN Core app. Keyed by User.id. */
+export async function sendFcmToUsers(userIds: string[], payload: PushPayload): Promise<void> {
+  try {
+    if (!userIds.length || !serviceAccount()) return;
+    // Someone who has left keeps their name on old work, but must not go on hearing about it.
+    const active = await prisma.user.findMany({ where: { id: { in: userIds }, isActive: true }, select: { id: true } });
+    if (!active.length) return;
+    const devices = await prisma.appDevice.findMany({
+      where: { app: 'core', categories: { hasSome: active.map((u) => staffMark(u.id)) } },
+      select: { id: true, token: true },
+    });
+    await deliver(devices, payload);
+  } catch (error) {
+    console.error('[fcm] staff send failed', error);
+  }
+}
+
 /** Broadcast to every app install that opted into a category ('LISTINGS' | 'HOT_DEALS'). */
 export async function sendFcmToCategory(category: string, payload: PushPayload): Promise<void> {
   try {
