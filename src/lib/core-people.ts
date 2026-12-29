@@ -51,6 +51,15 @@ export const plannedOf = (row: any, user: CurrentUser) =>
     ...(row.siteVisits ?? []).filter((v: any) => OPEN_VISITS.includes(v.status)).map((v: any) => visitJob(v, user)),
   ].sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime());
 
+/**
+ * Owners' "sold" and "rented" messages that still need an answer. Once the property is off the
+ * website, whoever took it off has answered already, even if nobody pressed the button.
+ */
+export const OWNER_ASKING = {
+  state: 'PENDING' as const,
+  property: { isArchived: false, listings: { some: { status: { in: ['PUBLISHED', 'COMING_SOON'] as any } } } },
+};
+
 /* ── requirements ── */
 
 export const WANT_INCLUDE = {

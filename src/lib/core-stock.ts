@@ -161,7 +161,7 @@ export function fullOf(p: any, listingId: string | null, user: CurrentUser) {
       docsReceived: !!seen?.docsReceived,
       photosOurs: !!seen?.photosOurs,
     },
-    ownerRequest: asked && edit ? { id: asked.id, requested: asked.requested, note: asked.note, at: asked.createdAt } : null,
+    ownerRequest: asked && edit && p.listings.some((l: any) => LIVE.includes(l.status)) ? { id: asked.id, requested: asked.requested, note: asked.note, at: asked.createdAt } : null,
     form: edit
       ? {
           categoryId: p.categoryId, categoryName: p.category?.name ?? null,

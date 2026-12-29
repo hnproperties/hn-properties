@@ -5,8 +5,14 @@ import {
   DAY, FOLLOW_UP_INCLUDE, LEAD_INCLUDE, STAGES, VISIT_INCLUDE,
   byTime, callJob, leadOf, leadScope, seesLeads, seesVisits, staffOrThrow, startOfDayIST, visitJob, visitScope,
 } from '@/lib/core';
+import { WAITING, propertyScope } from '@/lib/core-stock';
+import { OWNER_ASKING } from '@/lib/core-people';
 
 export const dynamic = 'force-dynamic';
+
+const ID = { id: true } as const;
+const MOST = 300;
+const ids = (rows: { id: string }[]) => rows.map((row) => row.id);
 
 const OPEN_VISITS = ['REQUESTED', 'SCHEDULED', 'CONFIRMED', 'RESCHEDULED'] as any;
 
@@ -28,7 +34,7 @@ export const GET = route(async () => {
 
   const [
     lateCalls, lateVisits, callsToday, visitsToday, newLeads, allLeads, late, calls, trips, latest,
-    review, ownerRequests, requirements, sale, rent, hot, expiring,
+    reviewIds, askingIds, wantIds, lateCallIds, lateVisitIds, sale, rent, hot, expiring,
   ] = await Promise.all([
     leads ? prisma.followUp.count({ where: { ...mine, isDone: false, dueAt: { lt: now } } }) : 0,
     visits ? prisma.siteVisit.count({ where: { ...myVisits, status: { in: OPEN_VISITS }, scheduledAt: { lt: today } } }) : 0,
@@ -47,9 +53,12 @@ export const GET = route(async () => {
       ? prisma.siteVisit.findMany({ where: { ...myVisits, status: { in: OPEN_VISITS }, scheduledAt: { gte: today, lt: tomorrow } }, orderBy: { scheduledAt: 'asc' }, take: 5, include: VISIT_INCLUDE })
       : [],
     leads ? prisma.lead.findMany({ where: { ...mine, status: 'NEW' }, orderBy: { createdAt: 'desc' }, take: 4, include: LEAD_INCLUDE }) : [],
-    seesStock ? prisma.listing.count({ where: { ...stock, status: { in: ['SUBMITTED', 'UNDER_VERIFICATION'] } } }) : 0,
-    can(user, 'property.edit') ? prisma.ownerStatusRequest.count({ where: { state: 'PENDING' } }) : 0,
-    seesWants ? prisma.requirement.count({ where: { ...wants, status: 'OPEN', viewedAt: null } }) : 0,
+    // Which ones, not only how many: the app puts a red number only on those that nobody holding this phone has looked at yet.
+    seesStock ? prisma.listing.findMany({ where: { ...stock, status: { in: WAITING as any }, property: { AND: [{ isArchived: false }, propertyScope(user)] } }, select: ID, take: MOST }) : [],
+    can(user, 'property.edit') ? prisma.ownerStatusRequest.findMany({ where: OWNER_ASKING, select: ID, take: MOST }) : [],
+    seesWants ? prisma.requirement.findMany({ where: { ...wants, status: 'OPEN', viewedAt: null }, select: ID, take: MOST }) : [],
+    leads ? prisma.followUp.findMany({ where: { ...mine, isDone: false, dueAt: { lt: now } }, orderBy: { dueAt: 'desc' }, select: ID, take: MOST }) : [],
+    visits ? prisma.siteVisit.findMany({ where: { ...myVisits, status: { in: OPEN_VISITS }, scheduledAt: { lt: today } }, orderBy: { scheduledAt: 'desc' }, select: ID, take: MOST }) : [],
     seesStock ? prisma.listing.count({ where: { ...stock, status: 'PUBLISHED', listingType: 'SALE' } }) : 0,
     seesStock ? prisma.listing.count({ where: { ...stock, status: 'PUBLISHED', listingType: { in: ['RENT', 'LEASE'] } } }) : 0,
     seesStock
@@ -61,7 +70,8 @@ export const GET = route(async () => {
   return ok({
     counts: { overdue: lateCalls + lateVisits, callsToday, visitsToday, newLeads },
     next: [...late, ...calls].map((c) => callJob(c, user)).concat(trips.map((v) => visitJob(v, user))).sort(byTime).slice(0, 6),
-    waiting: { review, ownerRequests, requirements },
+    waiting: { review: reviewIds.length, ownerRequests: askingIds.length, requirements: wantIds.length },
+    marks: { review: ids(reviewIds), requests: ids(askingIds), wants: ids(wantIds), calendar: [...ids(lateCallIds), ...ids(lateVisitIds)] },
     leads: latest.map((l) => leadOf(l, now)),
     openLeads: allLeads,
     website: seesStock ? { sale, rent, hot, expiring } : null,
