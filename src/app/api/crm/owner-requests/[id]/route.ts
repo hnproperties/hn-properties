@@ -4,6 +4,7 @@ import { currentUserOrThrow, ok, route, readJson, clientIp } from '@/lib/api';
 import { can } from '@/lib/rbac';
 import { forbidden, notFound, badRequest } from '@/lib/errors';
 import { audit, activity } from '@/lib/audit';
+import { getSetting } from '@/lib/settings';
 import { revalidatePath } from 'next/cache';
 
 /**
@@ -31,7 +32,7 @@ export const PATCH = route(async (req: NextRequest, { params }: { params: { id: 
         select: {
           id: true,
           code: true,
-          listings: { orderBy: { createdAt: 'desc' }, take: 1, select: { id: true } },
+          listings: { orderBy: { createdAt: 'desc' }, take: 1, select: { id: true, publicId: true, publishedAt: true } },
         },
       },
     },
@@ -40,7 +41,13 @@ export const PATCH = route(async (req: NextRequest, { params }: { params: { id: 
   if (!request) throw notFound('Request not found');
   if (request.state !== 'PENDING') throw badRequest('That request has already been handled');
 
-  const listingId = request.property.listings[0]?.id;
+  const listing = request.property.listings[0];
+  const listingId = listing?.id;
+  const back = request.requested === 'PUBLISHED';
+  if (back && state === 'ACCEPTED' && !can(user, 'property.publish')) throw forbidden('Your role cannot put a property back on the website');
+  // One that was never approved goes back to the review queue instead of straight to the website.
+  const neverLive = listing?.publicId.startsWith('PENDING-');
+  const expiryDays = back ? Number(await getSetting('listing.default.expiryDays', 0)) : 0;
 
   await prisma.$transaction(async (tx) => {
     await tx.ownerStatusRequest.update({
@@ -51,7 +58,17 @@ export const PATCH = route(async (req: NextRequest, { params }: { params: { id: 
     if (state === 'ACCEPTED' && listingId) {
       await tx.listing.update({
         where: { id: listingId },
-        data: { status: request.requested },
+        data: !back
+          ? { status: request.requested }
+          : neverLive
+            ? { status: 'SUBMITTED', visibility: 'PRIVATE' }
+            : {
+                status: 'PUBLISHED',
+                visibility: 'PUBLIC',
+                publishedAt: new Date(),
+                lastCheckedAt: new Date(),
+                expiresAt: expiryDays > 0 ? new Date(Date.now() + expiryDays * 86_400_000) : null,
+              },
       });
     }
   });
@@ -62,7 +79,9 @@ export const PATCH = route(async (req: NextRequest, { params }: { params: { id: 
     propertyId: request.property.id,
     action:
       state === 'ACCEPTED'
-        ? `Owner report confirmed — listing set to ${request.requested}`
+        ? back
+          ? 'Owner says the deal is off — back on the market'
+          : `Owner report confirmed — listing set to ${request.requested}`
         : 'Owner report dismissed',
   });
 
@@ -81,6 +100,7 @@ export const PATCH = route(async (req: NextRequest, { params }: { params: { id: 
     revalidatePath('/');
     revalidatePath('/buy');
     revalidatePath('/rent');
+    if (listing) revalidatePath(`/property/${listing.publicId}`);
   }
 
   return ok({ state });

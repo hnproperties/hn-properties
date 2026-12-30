@@ -109,7 +109,7 @@ export function openWhatsApp({ phone, message }: { phone?: string | null; messag
   // wa.me wants digits only, with the country code. Indian mobiles are stored as
   // ten digits, so add 91 when it is missing.
   const digits = (phone ?? '').replace(/\D/g, '');
-  const withCode = digits.length === 10 ? `91${digits}` : digits;
+  const withCode = digits.length === 10 && !phone?.trim().startsWith('+') ? `91${digits}` : digits;
   const base = withCode ? `https://wa.me/${withCode}` : 'https://wa.me/';
   window.open(`${base}?text=${encodeURIComponent(message)}`, '_blank', 'noopener');
 }

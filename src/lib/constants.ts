@@ -134,7 +134,7 @@ const LAND_TYPES = [
 
 export const FIELD_TYPES = {
   plotArea: [
-    'house', 'builder-floor', 'farmhouse', 'commercial-building', 'warehouse', 'godown',
+    'house', 'builder-floor', 'farmhouse', 'shop', 'commercial-building', 'warehouse', 'godown',
     'hotel', 'restaurant', 'institutional-property', ...LAND_TYPES,
   ],
   builtUpArea: [
@@ -151,7 +151,10 @@ export const FIELD_TYPES = {
     'warehouse', 'godown', 'hotel', 'restaurant', 'institutional-property',
   ],
   bedrooms: ['flat', 'house', 'builder-floor', 'farmhouse'],
-  floors: ['flat', 'builder-floor', 'shop', 'office', 'commercial-building', 'house', 'hotel'],
+  // Which floor it is on makes sense only for a part of a building, not for the whole of one.
+  floorNumber: ['flat', 'builder-floor', 'shop', 'office', 'hotel', 'restaurant'],
+  totalFloors: ['flat', 'builder-floor', 'shop', 'office', 'commercial-building', 'house', 'hotel', 'restaurant'],
+  houseStyle: ['house'],
   parking: [
     'flat', 'house', 'builder-floor', 'farmhouse', 'shop', 'office', 'commercial-building',
     'hotel', 'restaurant', 'institutional-property',
@@ -159,6 +162,25 @@ export const FIELD_TYPES = {
   furnishing: ['flat', 'house', 'builder-floor', 'farmhouse', 'office', 'shop', 'restaurant'],
   hotelRooms: ['hotel'],
 };
+
+/** What people call a house. Goes into the property's title: "3BHK Duplex in Tilhari". */
+export const HOUSE_STYLES = ['House', 'Villa', 'Bungalow', 'Duplex', 'Triplex'] as const;
+
+/** Used when the owner did not say. The desk sees the title before anything goes live. */
+export const houseStyleFor = (floors?: number | null) => (floors === 2 ? 'Duplex' : floors === 3 ? 'Triplex' : 'House');
+
+export const floorName = (floor: number) => {
+  if (floor < 0) return 'Basement';
+  if (floor === 0) return 'Ground';
+  const tail = floor % 100 >= 11 && floor % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][floor % 10] ?? 'th';
+  return `${floor}${tail}`;
+};
+
+/** "2nd of 4", or null when nobody filled it in. */
+export const floorLine = (floor?: number | null, total?: number | null) =>
+  floor === null || floor === undefined ? null : floorName(floor) + (total ? ` of ${total}` : '');
+
+export const FLOOR_OPTIONS = Array.from({ length: 32 }, (_, i) => ({ value: String(i - 1), label: floorName(i - 1) }));
 
 /**
  * Maps a stored PropertyCategory to the slug the owner-facing field rules use,

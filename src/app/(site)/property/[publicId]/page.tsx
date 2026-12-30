@@ -8,7 +8,7 @@ import ShareButtons from '@/components/ShareButtons';
 import { getListingByPublicId, getSimilar, incrementView } from '@/lib/public-data';
 import { whatsappListingMessage } from '@/lib/messaging';
 import { inr, inrFull, area, ratePerUnit, coverFirst, shortDate, type MediaItem } from '@/lib/format';
-import { label, site, waLink, placeLine } from '@/lib/constants';
+import { floorLine, label, site, waLink, placeLine } from '@/lib/constants';
 
 export const dynamic = 'force-dynamic';
 
@@ -51,7 +51,8 @@ export default async function PropertyPage({ params }: { params: { publicId: str
     ['Bedrooms', property.bedrooms ? String(property.bedrooms) : null],
     ['Bathrooms', property.bathrooms ? String(property.bathrooms) : null],
     ['Balconies', property.balconies ? String(property.balconies) : null],
-    ['Floor', property.floorNumber ? `${property.floorNumber}${property.totalFloors ? ` of ${property.totalFloors}` : ''}` : null],
+    ['Floor', floorLine(property.floorNumber, property.totalFloors)],
+    ['Floors', property.floorNumber === null && property.totalFloors ? String(property.totalFloors) : null],
     ['Parking', property.parkingCovered || property.parkingOpen ? `${property.parkingCovered ?? 0} covered, ${property.parkingOpen ?? 0} open` : null],
     ['Furnishing', property.furnishing ? label(property.furnishing) : null],
     ['Facing', property.facing ? label(property.facing) : null],

@@ -6,6 +6,7 @@ import Combobox from './Combobox';
 import LocationPicker from './LocationPicker';
 import { inrFull } from '@/lib/format';
 import { play } from '@/lib/sound';
+import { phoneProblem } from '@/lib/phone-rules';
 
 /** Indian money units. The form stores plain rupees; this is only how it is entered. */
 const MONEY_UNITS = [
@@ -282,6 +283,22 @@ export default function PublicForm({ endpoint, fields, hidden, submitLabel, succ
       return;
     }
 
+    // Say so where the number is typed, not after everything else has been filled in.
+    const onScreen = stepping ? visibleGroups[current]?.items ?? [] : reviewing ? [] : visibleGroups.flatMap((group) => group.items);
+    const wrong: Record<string, string[]> = {};
+    for (const f of onScreen) {
+      const typed = f.type === 'tel' ? String(values[f.name] ?? '').trim() : '';
+      const problem = typed ? phoneProblem(typed) : null;
+      if (problem) wrong[f.name] = [problem];
+    }
+    if (Object.keys(wrong).length) {
+      setError(null);
+      setFieldErrors(wrong);
+      document.getElementById(`f-${Object.keys(wrong)[0]}`)?.focus();
+      play('error');
+      return;
+    }
+
     /*
      * First press opens the review, second one sends.
      *
@@ -336,6 +353,9 @@ export default function PublicForm({ endpoint, fields, hidden, submitLabel, succ
         if (payload.details && typeof payload.details === 'object') {
           setFieldErrors(payload.details);
           const first = Object.keys(payload.details)[0];
+          // On a phone the field may be on an earlier step.
+          const at = visibleGroups.findIndex((group) => group.items.some((f) => f.name === first));
+          if (at >= 0) setStep(at);
           const element = document.getElementById(`f-${first}`);
           element?.scrollIntoView({ behavior: 'smooth', block: 'center' });
           element?.focus({ preventScroll: true });

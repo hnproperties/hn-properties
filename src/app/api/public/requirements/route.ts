@@ -2,6 +2,7 @@ import type { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { ok, route, readJson, parse, clientIp } from '@/lib/api';
 import { publicRequirementSchema } from '@/lib/validators';
+import { phoneSpellings } from '@/lib/phone';
 import { tooMany } from '@/lib/errors';
 import { nextCode } from '@/lib/ids';
 import { hashIp, notify } from '@/lib/audit';
@@ -21,7 +22,7 @@ export const POST = route(async (req: NextRequest) => {
   if (recent >= 3) throw tooMany('We already have your requirement — our team will call you shortly');
 
   const client =
-    (await prisma.client.findFirst({ where: { phone: input.phone } })) ??
+    (await prisma.client.findFirst({ where: { phone: { in: phoneSpellings(input.phone) } } })) ??
     (await prisma.client.create({
       data: {
         code: await nextCode('CLT'),

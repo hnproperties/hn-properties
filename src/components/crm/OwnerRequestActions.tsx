@@ -25,12 +25,13 @@ export default function OwnerRequestActions({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const wording = requested === 'RENTED' ? 'rented out' : 'sold';
+  const back = requested === 'PUBLISHED';
+  const wording = back ? 'available again' : requested === 'RENTED' ? 'rented out' : 'sold';
 
   async function resolve(state: 'ACCEPTED' | 'DECLINED') {
     if (
       state === 'ACCEPTED' &&
-      !confirm(`Mark this property as ${wording}? It will be taken off the website immediately.`)
+      !confirm(back ? 'Put this property back on the website now?' : `Mark this property as ${wording}? It will be taken off the website immediately.`)
     ) {
       return;
     }
@@ -61,7 +62,7 @@ export default function OwnerRequestActions({
           {busy ? 'Working…' : `Confirm ${wording}`}
         </button>
         <button type="button" className="btn btn-ghost py-2 text-sm" disabled={busy} onClick={() => resolve('DECLINED')}>
-          Not sold — dismiss
+          {back ? 'Still sold — dismiss' : 'Not sold — dismiss'}
         </button>
       </div>
       {!hasListing && (

@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
+import { cleanPhone } from '@/lib/phone';
 import { currentOwner } from '@/lib/owner-session';
 import { uploadPublic } from '@/lib/storage';
 import { processPhoto } from '@/lib/images';
@@ -12,9 +13,14 @@ const profileSchema = z.object({
   phone: z
     .string()
     .trim()
-    .regex(/^[6-9]\d{9}$/, 'Enter a 10-digit Indian mobile number')
-    .optional()
-    .or(z.literal('')),
+    .transform((value, ctx) => {
+      if (!value) return '';
+      const read = cleanPhone(value);
+      if ('phone' in read) return read.phone;
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: read.problem });
+      return z.NEVER;
+    })
+    .optional(),
 });
 
 /**

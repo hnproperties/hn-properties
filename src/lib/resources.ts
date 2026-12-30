@@ -159,7 +159,7 @@ export const propertyResource: ResourceDef = {
     return media ? { ...rest, media: { deleteMany: {}, create: media } } : rest;
   },
   afterDelete: async (existing) => {
-    const urls = ((existing as { media?: { url: string }[] }).media ?? []).map((m) => m.url);
+    const urls = ((existing as { media?: { url: string; thumbUrl?: string | null }[] }).media ?? []).flatMap((m) => [m.url, m.thumbUrl ?? '']);
     if (urls.length) await deletePublic(urls);
     refreshPublicPages();
   },

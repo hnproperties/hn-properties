@@ -360,7 +360,8 @@ function PropertyWizard() {
     carpetArea: applies(FIELD_TYPES.carpetArea),
     constructionYear: applies(FIELD_TYPES.constructionYear),
     bedrooms: applies(FIELD_TYPES.bedrooms),
-    floors: applies(FIELD_TYPES.floors),
+    floorNumber: applies(FIELD_TYPES.floorNumber),
+    totalFloors: applies(FIELD_TYPES.totalFloors),
     parking: applies(FIELD_TYPES.parking),
     furnishing: applies(FIELD_TYPES.furnishing),
     hotel: applies(FIELD_TYPES.hotelRooms) && !!ownerType,
@@ -530,12 +531,12 @@ function PropertyWizard() {
                   <input type="number" onWheel={(e) => (e.target as HTMLInputElement).blur()} className="field" value={form.superBuiltArea ?? ''} onChange={(e) => set('superBuiltArea', e.target.value)} />
                 </Field>
               )}
-              {shows.floors && (
-                <Field label="Floor number" half>
+              {shows.floorNumber && (
+                <Field label="Floor number (0 for ground)" half>
                   <input type="number" onWheel={(e) => (e.target as HTMLInputElement).blur()} className="field" value={form.floorNumber ?? ''} onChange={(e) => set('floorNumber', e.target.value)} />
                 </Field>
               )}
-              {shows.floors && (
+              {shows.totalFloors && (
                 <Field label="Total floors" half>
                   <input type="number" onWheel={(e) => (e.target as HTMLInputElement).blur()} className="field" value={form.totalFloors ?? ''} onChange={(e) => set('totalFloors', e.target.value)} />
                 </Field>

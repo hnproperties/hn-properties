@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { prisma } from '@/lib/prisma';
 import { currentOwner } from '@/lib/owner-session';
+import { CLEARED_SELECT, leavesOn, stillInAccount } from '@/lib/after-sale';
 import { inr, shortDate } from '@/lib/format';
 import OwnerListingCard from '@/components/account/OwnerListingCard';
 import AccountHeader from '@/components/account/AccountHeader';
@@ -32,7 +33,7 @@ export default async function AccountPage() {
   const account = await currentOwner();
   if (!account) redirect('/sign-in?next=/account');
 
-  const properties = account.ownerId
+  const all = account.ownerId
     ? await prisma.property.findMany({
         where: { ownerId: account.ownerId },
         orderBy: { createdAt: 'desc' },
@@ -48,16 +49,19 @@ export default async function AccountPage() {
           listings: {
             orderBy: { createdAt: 'desc' },
             take: 1,
-            select: { id: true, status: true, listingType: true, price: true, publicId: true, slug: true },
+            select: { id: true, status: true, listingType: true, price: true, publicId: true, slug: true, updatedAt: true },
           },
           statusRequests: {
             where: { state: 'PENDING' },
             select: { id: true, requested: true, createdAt: true },
             take: 1,
           },
+          activities: CLEARED_SELECT,
         },
       })
     : [];
+  // A sold property leaves the account a month after the sale.
+  const properties = all.filter(stillInAccount);
 
   return (
     <div className="wrap py-10">
@@ -109,6 +113,7 @@ export default async function AccountPage() {
                 publicHref={
                   listing && listing.status === 'PUBLISHED' ? `/property/${listing.slug ?? listing.publicId}` : null
                 }
+                leavesOn={listing?.status === 'SOLD' ? shortDate(leavesOn(listing)) : null}
                 pendingRequest={pending ? { requested: pending.requested } : null}
               />
             );

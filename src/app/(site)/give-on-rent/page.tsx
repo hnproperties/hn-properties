@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { currentOwner } from '@/lib/owner-session';
 import PublicForm from '@/components/PublicForm';
 import { getPublicIndexes } from '@/lib/public-data';
-import { site, toOptions, AREA_UNITS, FACINGS, FURNISHINGS, OWNER_PROPERTY_TYPES, FIELD_TYPES } from '@/lib/constants';
+import { site, toOptions, AREA_UNITS, FACINGS, FURNISHINGS, OWNER_PROPERTY_TYPES, FIELD_TYPES, FLOOR_OPTIONS, HOUSE_STYLES } from '@/lib/constants';
 
 const AREA_UNIT_OPTIONS = toOptions(AREA_UNITS);
 const FACING_OPTIONS = toOptions(FACINGS);
@@ -91,7 +91,7 @@ export default async function GiveOnRentPage() {
           fields={[
             { name: 'name', label: 'Your name', required: true, half: true, section: 'Your details — only name and mobile are required' },
             { name: 'phone', label: 'Mobile', type: 'tel', required: true, half: true },
-            { name: 'whatsapp', label: 'WhatsApp (optional)', half: true },
+            { name: 'whatsapp', label: 'WhatsApp (optional)', type: 'tel', half: true },
             { name: 'email', label: 'Email (optional)', type: 'email', half: true },
             { name: 'preferredTime', label: 'Best time to call', placeholder: 'e.g. weekday evenings', half: true },
 
@@ -118,8 +118,9 @@ export default async function GiveOnRentPage() {
             { name: 'hotelNotes', label: 'Other facilities', type: 'textarea', placeholder: 'Lift, generator, kitchen, conference room, licences held — anything that matters.', visibleFor: FIELD_TYPES.hotelRooms },
             { name: 'bedrooms', label: 'Bedrooms', type: 'number', half: true, section: 'Configuration', visibleFor: FIELD_TYPES.bedrooms },
             { name: 'bathrooms', label: 'Bathrooms', type: 'number', half: true, visibleFor: FIELD_TYPES.bedrooms },
-            { name: 'floorNumber', label: 'Floor number (optional)', type: 'number', half: true, visibleFor: FIELD_TYPES.floors },
-            { name: 'totalFloors', label: 'Total floors (optional)', type: 'number', half: true, visibleFor: FIELD_TYPES.floors },
+            { name: 'floorNumber', label: 'Which floor is it on? (optional)', type: 'select', options: FLOOR_OPTIONS, half: true, visibleFor: FIELD_TYPES.floorNumber },
+            { name: 'totalFloors', label: 'Total floors (optional)', type: 'number', half: true, visibleFor: FIELD_TYPES.totalFloors },
+            { name: 'houseStyle', label: 'What kind of house is it?', type: 'select', options: HOUSE_STYLES.map((s) => ({ value: s, label: s })), half: true, hint: 'If you leave this, 2 floors is listed as a duplex and 3 as a triplex', visibleFor: FIELD_TYPES.houseStyle },
             { name: 'parkingCovered', label: 'Covered parking spaces', type: 'number', half: true, visibleFor: FIELD_TYPES.parking },
             { name: 'furnishing', label: 'Furnishing', type: 'select', options: FURNISHING_OPTIONS, half: true, visibleFor: FIELD_TYPES.furnishing },
 

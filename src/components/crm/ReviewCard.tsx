@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import PhotoApproval from './PhotoApproval';
 import { inr, area, shortDate } from '@/lib/format';
-import { label, placeLine } from '@/lib/constants';
+import { floorLine, label, placeLine } from '@/lib/constants';
 import { play } from '@/lib/sound';
 
 const CHECKS: [string, string][] = [
@@ -181,7 +181,8 @@ export default function ReviewCard({
               ['Locality', placeLine(property.location?.name)],
               ['Area', size ? area(size, property.areaUnit) : null],
               ['Configuration', property.bedrooms ? `${property.bedrooms} BHK, ${property.bathrooms ?? '—'} bath` : null],
-              ['Floor', property.floorNumber ? `${property.floorNumber}${property.totalFloors ? ` of ${property.totalFloors}` : ''}` : null],
+              ['Floor', floorLine(property.floorNumber, property.totalFloors)],
+              ['Floors', property.floorNumber == null && property.totalFloors ? String(property.totalFloors) : null],
               ['Owner expectation', property.ownerExpectation ? inr(property.ownerExpectation) : null],
               ['Owner', canSeeOwner ? property.owner?.name : 'Hidden for your role'],
               ['Owner phone', canSeeOwner ? property.owner?.phone : '—'],

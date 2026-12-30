@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { cleanPhone } from './phone';
 import * as C from './constants';
 
 /**
@@ -40,6 +41,17 @@ export const phoneSchema = z
   .string()
   .trim()
   .regex(/^[0-9+\-\s()]{7,20}$/, 'Enter a valid phone number');
+
+/** A number typed by a customer: checked properly, and always kept in the same form. */
+const checkedPhone = z
+  .string()
+  .trim()
+  .transform((value, ctx) => {
+    const read = cleanPhone(value);
+    if ('phone' in read) return read.phone;
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: read.problem });
+    return z.NEVER;
+  });
 
 export const loginSchema = z.object({
   email: z.string().trim().email(),
@@ -387,8 +399,8 @@ export const documentSchema = z.object({
 /** Public forms. `website` is a honeypot: real people leave it empty. */
 const publicContact = {
   name: z.string().trim().min(2, 'Please tell us your name').max(120),
-  phone: phoneSchema,
-  whatsapp: str(20).optional(),
+  phone: checkedPhone,
+  whatsapp: blankToUndefined(checkedPhone).optional(),
   email: blankToUndefined(z.string().email()).optional(),
   website: z.string().optional(),
 };
@@ -437,6 +449,7 @@ export const ownerSubmissionSchema = z.object({
   bathrooms: int.optional(),
   floorNumber: int.optional(),
   totalFloors: int.optional(),
+  houseStyle: enumOf(C.HOUSE_STYLES).optional(),
   facing: enumOf(C.FACINGS).optional(),
   furnishing: enumOf(C.FURNISHINGS).optional(),
   constructionYear: int.optional(),

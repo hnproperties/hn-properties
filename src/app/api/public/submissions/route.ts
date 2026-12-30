@@ -8,7 +8,8 @@ import { ownerSubmissionSchema } from '@/lib/validators';
 import { tooMany } from '@/lib/errors';
 import { nextCode, nextPropertyCode, slugify } from '@/lib/ids';
 import { hashIp, notify, activity } from '@/lib/audit';
-import { site } from '@/lib/constants';
+import { FIELD_TYPES, houseStyleFor, ownerTypeFor, site } from '@/lib/constants';
+import { phoneSpellings } from '@/lib/phone';
 import { parseMapLink } from '@/lib/geo';
 import { findCategoryBySlug } from '@/lib/category-lookup';
 
@@ -141,7 +142,7 @@ export const POST = route(async (req: NextRequest) => {
     ? await prisma.owner.findUnique({ where: { id: account.ownerId } })
     : null;
 
-  let phoneOwner = linkedOwner ? null : await prisma.owner.findFirst({ where: { phone: input.phone } });
+  let phoneOwner = linkedOwner ? null : await prisma.owner.findFirst({ where: { phone: { in: phoneSpellings(input.phone) } } });
   if (phoneOwner && account) {
     const claimedByOther = await prisma.ownerAccount.findFirst({
       where: { ownerId: phoneOwner.id, NOT: { id: account.id } },
@@ -166,10 +167,13 @@ export const POST = route(async (req: NextRequest) => {
     }
   }
 
+  const type = ownerTypeFor(category?.slug);
+  const kind = type === 'house' ? input.houseStyle ?? houseStyleFor(input.totalFloors) : category?.name ?? 'Property';
+
   const property = await prisma.property.create({
     data: {
       code: await nextPropertyCode('JBP'),
-      title: `${input.bedrooms ? `${input.bedrooms}BHK ` : ''}${category?.name ?? 'Property'} in ${typedLocality || site.city}`,
+      title: `${input.bedrooms ? `${input.bedrooms}BHK ` : ''}${kind} in ${typedLocality || site.city}`,
       summary: input.description,
       categoryId,
       locationId,
@@ -186,7 +190,8 @@ export const POST = route(async (req: NextRequest) => {
       areaUnit: (input.areaUnit as any) ?? 'SQFT',
       bedrooms: input.bedrooms,
       bathrooms: input.bathrooms,
-      floorNumber: input.floorNumber,
+      // A whole house or building is not on a floor; older copies of the app still ask.
+      floorNumber: !type || FIELD_TYPES.floorNumber.includes(type) ? input.floorNumber : undefined,
       totalFloors: input.totalFloors,
       facing: input.facing as any,
       furnishing: input.furnishing as any,

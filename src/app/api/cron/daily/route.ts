@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { notify } from '@/lib/audit';
+import { clearSold } from '@/lib/after-sale';
 import { getSetting } from '@/lib/settings';
 
 export const dynamic = 'force-dynamic';
@@ -65,7 +66,12 @@ export async function GET(req: NextRequest) {
     });
   }
 
+  const cleared = await clearSold(now).catch((error) => {
+    console.error('[cron] could not clear sold properties', error);
+    return 0;
+  });
+
   return NextResponse.json({
-    data: { expired: expired.count, availabilityChecks: dueForCheck.length, overdueNotified: overdue.length },
+    data: { cleared, expired: expired.count, availabilityChecks: dueForCheck.length, overdueNotified: overdue.length },
   });
 }

@@ -25,18 +25,20 @@ const safeName = (name: string) =>
  * only ever removing the PropertyMedia database rows; the actual files stayed in
  * Blob storage forever with nothing pointing at them, quietly growing the bill.
  *
- * Never throws: losing the database row is the thing that must succeed — if
+ * Never throws, but says whether it worked: losing the database row is the thing that must succeed — if
  * cleanup fails, an orphaned file costs a little storage, but a failed property
  * deletion would be a much worse outcome for someone trying to remove a listing.
  */
-export async function deletePublic(urls: string[]): Promise<void> {
+export async function deletePublic(urls: string[]): Promise<boolean> {
   const list = urls.filter(Boolean);
-  if (!list.length || driver !== 'vercel-blob') return;
+  if (!list.length || driver !== 'vercel-blob') return true;
   try {
     const { del } = await import('@vercel/blob');
     await del(list);
+    return true;
   } catch (error) {
     console.error('[deletePublic] failed to delete blob file(s)', error);
+    return false;
   }
 }
 

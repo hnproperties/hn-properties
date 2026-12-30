@@ -1,13 +1,15 @@
 import type { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { currentOwner } from '@/lib/owner-session';
+import { CLEARED_SELECT, stillInAccount } from '@/lib/after-sale';
 import { notify, activity } from '@/lib/audit';
 import { emitChange } from '@/lib/events';
 
 export const dynamic = 'force-dynamic';
 
 /**
- * An owner telling us their property is sold or rented out.
+ * An owner telling us their property is sold or rented out, or that the deal is off and
+ * it is available again.
  *
  * Records the request and notifies the desk. It changes nothing about the listing:
  * a staff member calls to confirm and then sets the status in the CRM, which is
@@ -28,7 +30,8 @@ export async function POST(req: NextRequest) {
     return Response.json({ error: 'Bad request' }, { status: 400 });
   }
 
-  const requested = body.requested === 'RENTED' ? 'RENTED' : 'SOLD';
+  // PUBLISHED is "the deal is off, it is available again".
+  const requested = body.requested === 'AVAILABLE' ? 'PUBLISHED' : body.requested === 'RENTED' ? 'RENTED' : 'SOLD';
 
   /*
    * The property must belong to this account's owner record.
@@ -39,16 +42,42 @@ export async function POST(req: NextRequest) {
    */
   const property = await prisma.property.findFirst({
     where: { id: String(body.propertyId ?? ''), ownerId: account.ownerId },
-    select: { id: true, code: true, title: true },
+    select: {
+      id: true,
+      code: true,
+      title: true,
+      listings: { orderBy: { createdAt: 'desc' }, take: 1, select: { status: true, updatedAt: true } },
+      statusRequests: { where: { state: 'PENDING' }, take: 1, select: { id: true } },
+      activities: CLEARED_SELECT,
+    },
   });
   if (!property) return Response.json({ error: 'Property not found' }, { status: 404 });
 
   // One open request per property; a second tap should not queue a duplicate.
   const existing = await prisma.ownerStatusRequest.findFirst({
     where: { propertyId: property.id, state: 'PENDING' },
-    select: { id: true },
+    select: { id: true, requested: true },
   });
+  const closed = ['SOLD', 'RENTED'].includes(property.listings[0]?.status ?? '');
+
+  // Changed their mind before anyone here had acted on it: the message is simply taken back.
+  if (existing && (existing.requested === 'PUBLISHED') !== (requested === 'PUBLISHED')) {
+    await prisma.ownerStatusRequest.update({ where: { id: existing.id }, data: { state: 'DECLINED', resolvedAt: new Date() } });
+    await activity({
+      entityType: 'property',
+      entityId: property.id,
+      propertyId: property.id,
+      action: `Owner took back their message that the property was ${existing.requested === 'PUBLISHED' ? 'available again' : 'sold or rented out'}`,
+    });
+    emitChange({ kind: 'changed', title: `${property.code}: owner changed their mind` });
+    return Response.json({ data: { ok: true, withdrawn: true } });
+  }
   if (existing) return Response.json({ data: { alreadyRequested: true } });
+  // Nothing to do: it already is what they say it is.
+  if (closed === (requested !== 'PUBLISHED')) return Response.json({ data: { alreadyRequested: true } });
+  if (requested === 'PUBLISHED' && !stillInAccount(property)) {
+    return Response.json({ error: 'It is more than a month since this was sold. Please list it again with new photos.' }, { status: 409 });
+  }
 
   await prisma.ownerStatusRequest.create({
     data: {
@@ -59,7 +88,7 @@ export async function POST(req: NextRequest) {
     },
   });
 
-  const wording = requested === 'RENTED' ? 'rented out' : 'sold';
+  const wording = requested === 'PUBLISHED' ? 'available again' : requested === 'RENTED' ? 'rented out' : 'sold';
 
   // Same audience the owner submissions already notify — the people who can act on it.
   const reviewers = await prisma.user.findMany({
@@ -72,7 +101,7 @@ export async function POST(req: NextRequest) {
     {
       kind: 'OWNER_STATUS_REQUEST',
       title: `Owner says ${property.code} is ${wording}`,
-      body: `${account.name ?? account.email} reported "${property.title}" as ${wording}. Confirm, then set the listing status.`,
+      body: `${account.name ?? account.email} reported "${property.title}" as ${wording}. ${requested === 'PUBLISHED' ? 'Confirm, then put it back on the website.' : 'Confirm, then set the listing status.'}`,
       href: `/crm/properties/${property.id}`,
     },
   );

@@ -57,7 +57,11 @@ export const plannedOf = (row: any, user: CurrentUser) =>
  */
 export const OWNER_ASKING = {
   state: 'PENDING' as const,
-  property: { isArchived: false, listings: { some: { status: { in: ['PUBLISHED', 'COMING_SOON'] as any } } } },
+  OR: [
+    { requested: { in: ['SOLD', 'RENTED'] as any }, property: { isArchived: false, listings: { some: { status: { in: ['PUBLISHED', 'COMING_SOON'] as any } } } } },
+    // The deal is off: these are asked about a property that is already marked sold.
+    { requested: 'PUBLISHED' as any, property: { isArchived: false, listings: { some: { status: { in: ['SOLD', 'RENTED'] as any } } } } },
+  ],
 };
 
 /* ── requirements ── */

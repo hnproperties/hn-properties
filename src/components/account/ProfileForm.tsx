@@ -106,8 +106,8 @@ export default function ProfileForm({
           name="phone"
           className="field"
           defaultValue={phone ?? ''}
-          inputMode="numeric"
-          placeholder="10-digit mobile number"
+          type="tel"
+          placeholder="10-digit mobile number, or + and country code"
         />
         <p className="mt-1 text-xs text-[var(--muted)]">So we can reach you about your properties.</p>
       </div>

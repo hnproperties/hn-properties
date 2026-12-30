@@ -56,8 +56,8 @@ export default async function OwnerRequestsPage() {
       <header>
         <h1 className="display text-2xl">Owner requests</h1>
         <p className="mt-1 text-sm text-[var(--muted)]">
-          Owners reporting a property as sold or rented out. Confirm with them by phone, then accept —
-          that sets the listing status and takes it off the website.
+          Owners telling us a property is sold, rented out, or available again. Confirm with them by phone, then
+          accept — that takes it off the website, or puts it back.
         </p>
       </header>
 
@@ -76,7 +76,7 @@ export default async function OwnerRequestsPage() {
                   </p>
                   <p className="mono mt-0.5 text-xs text-[var(--muted)]">{request.property.code}</p>
                 </div>
-                <span className="badge">{request.requested === 'RENTED' ? 'Rented out' : 'Sold'}</span>
+                <span className="badge">{request.requested === 'PUBLISHED' ? 'Available again' : request.requested === 'RENTED' ? 'Rented out' : 'Sold'}</span>
               </div>
 
               <dl className="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">

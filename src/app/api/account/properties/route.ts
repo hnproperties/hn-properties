@@ -1,5 +1,6 @@
 import { prisma, plain } from '@/lib/prisma';
 import { currentOwner } from '@/lib/owner-session';
+import { CLEARED_SELECT, leavesOn, stillInAccount } from '@/lib/after-sale';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,7 +15,7 @@ export async function GET() {
   const account = await currentOwner();
   if (!account) return Response.json({ error: 'Please sign in' }, { status: 401 });
 
-  const properties = account.ownerId
+  const all = account.ownerId
     ? await prisma.property.findMany({
         where: { ownerId: account.ownerId },
         orderBy: { createdAt: 'desc' },
@@ -36,16 +37,23 @@ export async function GET() {
           listings: {
             orderBy: { createdAt: 'desc' },
             take: 1,
-            select: { id: true, status: true, listingType: true, price: true, publicId: true },
+            select: { id: true, status: true, listingType: true, price: true, publicId: true, updatedAt: true },
           },
           statusRequests: {
             where: { state: 'PENDING' },
             select: { id: true, requested: true, createdAt: true },
             take: 1,
           },
+          activities: CLEARED_SELECT,
         },
       })
     : [];
+
+  // A sold property leaves the account after a month; until then the app says when.
+  const properties = all.filter(stillInAccount).map(({ activities, ...property }) => {
+    const listing = property.listings[0];
+    return { ...property, leavesAt: listing?.status === 'SOLD' ? leavesOn(listing).toISOString() : null };
+  });
 
   return Response.json({
     data: {

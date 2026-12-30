@@ -40,6 +40,7 @@ export default function OwnerListingCard({
   intent,
   price,
   publicHref,
+  leavesOn,
   pendingRequest,
 }: {
   propertyId: string;
@@ -52,12 +53,14 @@ export default function OwnerListingCard({
   intent: string | null;
   price: string | null;
   publicHref: string | null;
+  /** When a sold property drops off this page. */
+  leavesOn: string | null;
   pendingRequest: { requested: string } | null;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [sent, setSent] = useState(!!pendingRequest);
+  const sent = pendingRequest;
 
   // A property let out is "rented out"; one on the market to buy is "sold". The
   // wording follows what the owner listed it for, not our internal vocabulary.
@@ -65,20 +68,25 @@ export default function OwnerListingCard({
   const action = isRental ? 'Rented out' : 'Sold';
   const closed = status === 'SOLD' || status === 'RENTED';
 
-  async function request() {
-    if (!confirm(`Tell HN Properties this property is ${action.toLowerCase()}? We will call you to confirm before removing it from the website.`)) return;
+  async function request(requested: string) {
+    const question =
+      requested !== 'AVAILABLE'
+        ? `Tell HN Properties this property is ${action.toLowerCase()}? We will call you to confirm before removing it from the website.`
+        : sent
+          ? 'Take back your message? The property stays on the website.'
+          : 'Is the deal off? We will call you to confirm, then put the property back on the website.';
+    if (!confirm(question)) return;
     setBusy(true);
     setError(null);
 
     const response = await fetch('/api/account/status-request', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ propertyId, requested: isRental ? 'RENTED' : 'SOLD' }),
+      body: JSON.stringify({ propertyId, requested }),
     });
 
     setBusy(false);
     if (response.ok) {
-      setSent(true);
       router.refresh();
     } else {
       const payload = await response.json().catch(() => ({}));
@@ -129,13 +137,27 @@ export default function OwnerListingCard({
         )}
 
         {closed ? (
-          <span className="badge">{STATUS_LABEL[status]}</span>
+          <>
+            {sent ? (
+              <span className="text-sm text-[var(--muted)]">We have your message. We will call to confirm, then put it back on the website.</span>
+            ) : (
+              <button type="button" className="btn btn-ghost py-2 text-sm" disabled={busy} onClick={() => request('AVAILABLE')}>
+                {busy ? 'Sending…' : 'Available again'}
+              </button>
+            )}
+            {leavesOn && !sent && (
+              <p className="w-full text-xs text-[var(--muted)]">Leaves your account on {leavesOn}, and its photos are deleted then.</p>
+            )}
+          </>
         ) : sent ? (
-          <span className="text-sm text-[var(--muted)]">
-            We have your message — we will call to confirm.
-          </span>
+          <>
+            <span className="text-sm text-[var(--muted)]">We have your message. We will call to confirm.</span>
+            <button type="button" className="btn btn-ghost py-2 text-sm" disabled={busy} onClick={() => request('AVAILABLE')}>
+              {busy ? 'Sending…' : "It's still available"}
+            </button>
+          </>
         ) : (
-          <button type="button" className="btn btn-ghost py-2 text-sm" disabled={busy} onClick={request}>
+          <button type="button" className="btn btn-ghost py-2 text-sm" disabled={busy} onClick={() => request(isRental ? 'RENTED' : 'SOLD')}>
             {busy ? 'Sending…' : `Mark as ${action.toLowerCase()}`}
           </button>
         )}

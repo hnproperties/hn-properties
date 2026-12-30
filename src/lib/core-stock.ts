@@ -2,7 +2,7 @@
 import type { CurrentUser } from './auth';
 import { can } from './rbac';
 import { area, inrFull } from './format';
-import { label } from './constants';
+import { floorLine, label } from './constants';
 import { matchesForListing } from './matching';
 import { prisma } from './prisma';
 import { DAY, directionsTo } from './core';
@@ -94,7 +94,7 @@ function facts(p: any, listing: any): { k: string; v: string }[] {
     ['Built-up area', size(p.builtUpArea)],
     ['Super built-up area', size(p.superBuiltArea)],
     ['Carpet area', size(p.carpetArea)],
-    ['Floor', p.floorNumber != null ? `${p.floorNumber === 0 ? 'Ground' : p.floorNumber}${p.totalFloors ? ` of ${p.totalFloors}` : ''}` : null],
+    ['Floor', floorLine(p.floorNumber, p.totalFloors)],
     ['Floors', p.floorNumber == null ? p.totalFloors : null],
     ['Covered parking', p.parkingCovered],
     ['Open parking', p.parkingOpen],
