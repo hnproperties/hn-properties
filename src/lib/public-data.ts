@@ -1,3 +1,4 @@
+import { shownWanted, wantedDays } from './wanted';
 import { cache } from 'react';
 import { prisma, plain } from './prisma';
 import { PUBLIC_LISTING_SELECT, PUBLIC_LISTING_WHERE, COMING_SOON_WHERE } from './visibility';
@@ -246,21 +247,26 @@ export async function getFacets(listingType?: 'SALE' | 'RENT') {
 
 /**
  * Requirements HN has chosen to publish — what clients are looking for, so owners
- * with a matching property can come forward. The client is never named: only the
- * brief is public.
+ * with a matching property can come forward. The client is never named, and the
+ * amounts are left out here, before anything leaves the server, unless the office
+ * switched them on. Urgent ones come first and found ones last.
  */
 export async function getPublicRequirements() {
   try {
     const rows = await prisma.requirement.findMany({
-      where: { isPublic: true, status: { in: ['OPEN', 'MATCHING', 'SHARED'] } },
-      orderBy: [{ publishedAt: 'desc' }, { createdAt: 'desc' }],
+      where: shownWanted(),
+      orderBy: [{ isUrgent: 'desc' }, { publishedAt: 'desc' }, { createdAt: 'desc' }],
       take: 60,
       select: {
         id: true,
         code: true,
+        status: true,
         listingType: true,
         budgetMin: true,
         budgetMax: true,
+        showBudget: true,
+        isUrgent: true,
+        foundAt: true,
         areaMin: true,
         areaMax: true,
         areaUnit: true,
@@ -274,7 +280,19 @@ export async function getPublicRequirements() {
         locations: { select: { location: { select: { name: true, slug: true } } } },
       },
     });
-    return plain(rows) as any[];
+    const notices = rows.map(({ showBudget, status, ...r }) => {
+      const found = status === 'FULFILLED';
+      const amounts = showBudget && !found;
+      return {
+        ...r,
+        budgetMin: amounts ? r.budgetMin : null,
+        budgetMax: amounts ? r.budgetMax : null,
+        budgetOnCall: !found && !showBudget,
+        isUrgent: r.isUrgent && !found,
+        ...wantedDays({ ...r, foundAt: found ? r.foundAt : null }),
+      };
+    });
+    return plain([...notices.filter((r) => r.foundIn === null), ...notices.filter((r) => r.foundIn !== null)]) as any[];
   } catch {
     return [];
   }

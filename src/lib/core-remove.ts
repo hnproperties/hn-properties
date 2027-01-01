@@ -7,6 +7,7 @@ import { prisma } from './prisma';
 import { can } from './rbac';
 import { clientResource, consultantResource, dealResource, leadResource, ownerResource, propertyResource, requirementResource } from './resources';
 import { OPEN_VISITS } from './core-people';
+import { dropPhotos } from './wanted';
 
 /**
  * Deleting from the HN Core phone app.
@@ -95,11 +96,11 @@ export const REMOVABLE: Record<string, Kind> = {
   requirements: {
     def: requirementResource,
     look: async (id) => {
-      const row = await prisma.requirement.findUniqueOrThrow({ where: { id }, select: { code: true, isPublic: true, client: { select: { name: true } } } });
+      const row = await prisma.requirement.findUniqueOrThrow({ where: { id }, select: { code: true, isPublic: true, client: { select: { name: true } }, _count: { select: { offers: true } } } });
       return {
         name: `${row.client.name}'s requirement`,
         why: null,
-        goes: row.isPublic ? ['Its notice on the Wanted page'] : [],
+        goes: [...(row.isPublic ? ["Its place under We're Looking For"] : []), ...some(row._count.offers, 'answer from an owner or consultant', 'answers from owners and consultants')],
         tip: 'If they have found something, mark it Found instead. The client stays either way.',
       };
     },
@@ -192,8 +193,12 @@ export async function remove(what: string, id: string, user: CurrentUser, ip: st
   const plan = await kind.look(id);
   if (plan.why) throw badRequest(plan.why);
   await kind.def.beforeDelete?.(row, user);
+  // The photographs people sent for it would otherwise stay in storage for ever.
+  const wants = what === 'requirements' ? { requirementId: id } : what === 'clients' ? { requirement: { clientId: id } } : null;
+  const sent = wants ? await prisma.requirementOffer.findMany({ where: wants, select: { photos: true } }) : [];
   await prisma.$transaction([...(kind.before?.(id) ?? []), (prisma as any)[kind.def.model].delete({ where: { id } })]);
   await kind.def.afterDelete?.(row, user);
+  await dropPhotos(sent.flatMap((o) => o.photos));
   await audit({ user, action: `${kind.def.name}.deleted`, entityType: kind.def.name, entityId: id, entityCode: row.code ?? row.publicId, summary: plan.name, ip });
   emitChange({ kind: 'changed', title: `${kind.def.label} deleted` });
 }

@@ -668,6 +668,14 @@ model Requirement {
   isPublic     Boolean  @default(false)
   publicNote   String?  @db.Text
   publishedAt  DateTime?
+  /// Shown in the app and on the website as urgent.
+  isUrgent     Boolean  @default(false)
+  /// Off: visitors read "Budget on call" instead of the amounts.
+  showBudget   Boolean  @default(false)
+  /// The notice leaves by itself after this, unless the office keeps it.
+  publicUntil  DateTime?
+  /// When the status became FULFILLED.
+  foundAt      DateTime?
 
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
@@ -676,9 +684,31 @@ model Requirement {
   locations  RequirementLocation[]
   matches    RequirementMatch[]
   leads      Lead[]
+  offers     RequirementOffer[]
 
   @@index([status, listingType])
   @@index([clientId])
+}
+
+/// "I have this": an owner or another consultant offering a property for a published requirement.
+model RequirementOffer {
+  id            String      @id @default(cuid())
+  requirementId String
+  requirement   Requirement @relation(fields: [requirementId], references: [id], onDelete: Cascade)
+  role          String      // OWNER or CONSULTANT
+  name          String
+  phone         String
+  place         String?
+  size          Decimal?    @db.Decimal(12, 2) // square feet
+  price         Decimal?    @db.Decimal(14, 2)
+  note          String?     @db.Text
+  photos        String[]
+  consultantId  String?
+  consultant    Consultant? @relation(fields: [consultantId], references: [id], onDelete: SetNull)
+  createdAt     DateTime    @default(now())
+
+  @@index([requirementId, createdAt])
+  @@index([phone, createdAt])
 }
 
 model RequirementCategory {
@@ -1049,6 +1079,7 @@ model Consultant {
   leads          Lead[]
   deals          Deal[]
   commissions    Commission[]
+  offers         RequirementOffer[]
 }
 
 enum CollaborationStatus {

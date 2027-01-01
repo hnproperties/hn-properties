@@ -8,6 +8,7 @@ import { maskProperty, maskOwner, maskDeal } from './visibility';
 import { activity, notify } from './audit';
 import { nextCode, nextPropertyCode, nextListingPublicId, uniqueListingSlug } from './ids';
 import { recomputeMatchesForRequirement, recomputeMatchesForListing } from './matching';
+import { wantedChanges } from './wanted';
 import { notifyVisitors } from './notify-visitors';
 import { deletePublic } from './storage';
 import * as V from './validators';
@@ -415,6 +416,7 @@ export const requirementResource: ResourceDef = {
     const { categoryIds = [], locationIds = [], ...rest } = input;
     return {
       ...rest,
+      ...wantedChanges(rest, { isPublic: false, status: 'OPEN' }),
       code: await nextCode('REQ'),
       assignedToId: rest.assignedToId ?? user.id,
       categories: { create: categoryIds.map((categoryId: string) => ({ categoryId })) },
@@ -428,7 +430,7 @@ export const requirementResource: ResourceDef = {
     const { categoryIds, locationIds, ...rest } = input;
     return {
       ...rest,
-      ...(rest.isPublic && !existing.isPublic ? { publishedAt: new Date() } : {}),
+      ...wantedChanges(rest, existing),
       ...(categoryIds ? { categories: { deleteMany: {}, create: categoryIds.map((categoryId: string) => ({ categoryId })) } } : {}),
       ...(locationIds ? { locations: { deleteMany: {}, create: locationIds.map((locationId: string) => ({ locationId })) } } : {}),
     };

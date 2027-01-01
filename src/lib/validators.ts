@@ -250,6 +250,8 @@ export const requirementSchema = z.object({
   categoryIds: list.optional(),
   locationIds: list.optional(),
   isPublic: bool.optional(),
+  isUrgent: bool.optional(),
+  showBudget: bool.optional(),
   publicNote: text.optional(),
 });
 
@@ -479,6 +481,23 @@ export const publicRequirementSchema = z.object({
   purpose: str(160).optional(),
   timeline: str(120).optional(),
   notes: text.optional(),
+});
+
+/** "I have this", for a requirement on the Wanted page. */
+export const wantedOfferSchema = z.object({
+  name: publicContact.name,
+  phone: publicContact.phone,
+  website: z.string().optional(),
+  role: z.enum(['OWNER', 'CONSULTANT']),
+  place: str(160).optional(),
+  size: num.optional(),
+  price: num.optional(),
+  note: str(1000).optional(),
+  // Only photographs that were sent to our own storage.
+  photos: z
+    .array(z.string().max(500).refine((u) => u.startsWith('/uploads/') || /^https:\/\/[a-z0-9]+\.public\.blob\.vercel-storage\.com\/photos\//i.test(u), 'Send the photo again'))
+    .max(5)
+    .optional(),
 });
 
 export const contactSchema = z.object({

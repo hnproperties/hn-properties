@@ -41,12 +41,13 @@ export default async function WantedPage() {
             const message = `Hello ${site.name}, I have a property that may suit requirement ${requirement.code}.`;
 
             return (
-              <article key={requirement.id} className="plate flex flex-col p-5">
+              <article key={requirement.id} id={requirement.code} className="plate flex flex-col p-5">
                 <div className="flex items-center justify-between gap-2">
                   <span className={`badge ${requirement.listingType === 'SALE' ? 'badge-verified' : 'badge-sale'}`}>
                     Wanted · {label(requirement.listingType) === 'Sale' ? 'to buy' : 'on rent'}
                   </span>
-                  <span className="mono text-xs text-[var(--muted)]">{requirement.code}</span>
+                  {requirement.isUrgent && <span className="text-sm font-semibold text-red-700">Urgent</span>}
+                  <span className="mono ml-auto text-xs text-[var(--muted)]">{requirement.code}</span>
                 </div>
 
                 <h2 className="display mt-3 text-xl text-[var(--navy)]">{heading}</h2>
@@ -55,6 +56,12 @@ export default async function WantedPage() {
                 </p>
 
                 <dl className="mt-4 space-y-1.5 border-t pt-3 text-sm">
+                  {requirement.budgetOnCall && (
+                    <div className="flex justify-between gap-3">
+                      <dt className="text-[var(--muted)]">Budget</dt>
+                      <dd className="font-semibold">On call</dd>
+                    </div>
+                  )}
                   {(requirement.budgetMin || requirement.budgetMax) && (
                     <div className="flex justify-between gap-3">
                       <dt className="text-[var(--muted)]">Budget</dt>
@@ -97,6 +104,11 @@ export default async function WantedPage() {
                   <p className="mt-3 rounded-lg bg-[var(--paper)] p-3 text-sm">{requirement.publicNote}</p>
                 )}
 
+                {requirement.foundIn !== null ? (
+                  <p className="mt-auto pt-4 font-semibold text-green-700">
+                    Found in {requirement.foundIn} {requirement.foundIn === 1 ? 'day' : 'days'}
+                  </p>
+                ) : (
                 <div className="mt-auto flex flex-wrap gap-2 pt-4">
                   <a
                     href={waLink(site.whatsapp, message)}
@@ -108,6 +120,7 @@ export default async function WantedPage() {
                   </a>
                   <a href={`tel:${site.phone}`} className="btn btn-ghost">Call</a>
                 </div>
+                )}
 
                 <p className="mt-2 text-xs text-[var(--muted)]">
                   Listed {shortDate(requirement.publishedAt ?? requirement.createdAt)}

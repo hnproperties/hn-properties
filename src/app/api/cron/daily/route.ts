@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { notify } from '@/lib/audit';
 import { clearSold } from '@/lib/after-sale';
+import { tendWanted } from '@/lib/wanted';
 import { getSetting } from '@/lib/settings';
 
 export const dynamic = 'force-dynamic';
@@ -71,7 +72,12 @@ export async function GET(req: NextRequest) {
     return 0;
   });
 
+  const wantedOver = await tendWanted(now).catch((error) => {
+    console.error('[cron] could not tend the wanted list', error);
+    return 0;
+  });
+
   return NextResponse.json({
-    data: { cleared, expired: expired.count, availabilityChecks: dueForCheck.length, overdueNotified: overdue.length },
+    data: { cleared, wantedOver, expired: expired.count, availabilityChecks: dueForCheck.length, overdueNotified: overdue.length },
   });
 }

@@ -6,6 +6,7 @@ import { forbidden, notFound } from '@/lib/errors';
 import { staffOrThrow } from '@/lib/core';
 import { ROW_INCLUDE, rowOf, seesStock } from '@/lib/core-stock';
 import { matchesForRequirement, recomputeMatchesForRequirement } from '@/lib/matching';
+import { OPEN_WANTS, until } from '@/lib/wanted';
 import { WANT_INCLUDE, emptied, requirementScope, sees, wantOf } from '@/lib/core-people';
 
 export const dynamic = 'force-dynamic';
@@ -22,15 +23,29 @@ export const GET = route(async (_req: NextRequest, { params }: { params: { id: s
   const found = seesStock(user) ? await matchesForRequirement(row.id) : [];
   const listings = found.length ? await prisma.listing.findMany({ where: { id: { in: found.map((f) => f.listingId) } }, include: ROW_INCLUDE }) : [];
   const byId = new Map(listings.map((l) => [l.id, l]));
+  const offers = await prisma.requirementOffer.findMany({ where: { requirementId: row.id }, orderBy: { createdAt: 'desc' }, take: 50 });
   const now = new Date();
   return ok({
     want: { ...wantOf(row), isNew: false },
     canEdit: can(user, 'requirement.edit'),
+    offers: offers.map((o) => ({
+      id: o.id, isConsultant: o.role === 'CONSULTANT', name: o.name, phone: o.phone, place: o.place, size: o.size === null ? null : Number(o.size), price: o.price === null ? null : Number(o.price),
+      note: o.note, photos: o.photos, consultantId: o.consultantId, createdAt: o.createdAt,
+    })),
     fits: found.flatMap((f) => {
       const listing = byId.get(f.listingId);
       return listing ? [{ row: rowOf(listing, now), score: f.score, reasons: f.reasons }] : [];
     }),
   });
+});
+
+/** "Yes, keep it": another month under We're Looking For. */
+export const POST = route(async (_req: NextRequest, { params }: { params: { id: string } }) => {
+  const user = await staffOrThrow();
+  if (!can(user, 'requirement.edit')) throw forbidden();
+  const done = await prisma.requirement.updateMany({ where: { AND: [{ id: params.id }, requirementScope(user), { status: { in: OPEN_WANTS } }] }, data: { isPublic: true, publicUntil: until() } });
+  if (!done.count) throw notFound('Requirement not found');
+  return ok({ saved: true });
 });
 
 /** Empties boxes of one requirement. */

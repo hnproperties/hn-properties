@@ -28,6 +28,10 @@ export const GET = route(async (req: NextRequest) => {
       timeline: r.timeline,
       note: r.publicNote,
       since: r.publishedAt ?? r.createdAt,
+      urgent: r.isUrgent,
+      budgetOnCall: r.budgetOnCall,
+      daysAgo: r.daysAgo,
+      foundIn: r.foundIn,
     })),
   });
 });

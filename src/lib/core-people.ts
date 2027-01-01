@@ -71,7 +71,7 @@ export const WANT_INCLUDE = {
   categories: { include: { category: { select: { id: true, name: true } } } },
   locations: { include: { location: { select: { id: true, name: true } } } },
   assignedTo: { select: { id: true, name: true } },
-  _count: { select: { matches: { where: { isRejected: false } } } },
+  _count: { select: { matches: { where: { isRejected: false } }, offers: true } },
 };
 
 export function wantOf(r: any) {
@@ -96,6 +96,10 @@ export function wantOf(r: any) {
     notes: r.notes,
     isPublic: r.isPublic,
     publicNote: r.publicNote,
+    isUrgent: r.isUrgent,
+    showBudget: r.showBudget,
+    publicUntil: r.publicUntil,
+    offers: r._count?.offers ?? 0,
     isNew: !r.viewedAt && r.status === 'OPEN',
     createdAt: r.createdAt,
     assignedTo: r.assignedTo?.name ?? null,

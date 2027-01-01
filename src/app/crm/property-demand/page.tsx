@@ -61,6 +61,8 @@ export default function PropertyDemandPage() {
           { name: 'timeline', label: 'Timeline', half: true, hint: 'Shown publicly, e.g. "Within 3 months"' },
           { name: 'status', label: 'Status', type: 'select', options: toOptions(REQUIREMENT_STATUSES), half: true },
           { name: 'isPublic', label: 'Publish on the website', type: 'checkbox', hint: 'Untick to remove it from the public page', half: true },
+          { name: 'isUrgent', label: 'Urgent', type: 'checkbox', hint: 'Keep this for one or two at a time', half: true },
+          { name: 'showBudget', label: 'Show the budget', type: 'checkbox', hint: 'Off: visitors read “Budget on call”', half: true },
           { name: 'publicNote', label: 'Public note', type: 'textarea', hint: 'What visitors read. Never include the client\'s name or contact details.' },
         ]}
         emptyMessage="Nothing published yet. Add demand here, or tick “Publish on the website” on any requirement."

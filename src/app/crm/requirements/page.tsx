@@ -83,6 +83,8 @@ export default function RequirementsPage() {
             hint: 'Show under Wanted so owners can come forward',
             half: true,
           },
+          { name: 'isUrgent', label: 'Urgent', type: 'checkbox', hint: 'Keep this for one or two at a time', half: true },
+          { name: 'showBudget', label: 'Show the budget', type: 'checkbox', hint: 'Off: visitors read “Budget on call”', half: true },
           {
             name: 'publicNote',
             label: 'Public note',
