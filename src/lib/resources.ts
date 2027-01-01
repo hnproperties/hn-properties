@@ -549,11 +549,16 @@ export const dealResource: ResourceDef = {
   updateSchema: V.dealSchema.partial(),
   scope: (user) => mine(user, 'agentId'),
   mask: maskDeal,
-  beforeCreate: async (input, user) => ({
-    ...input,
-    code: await nextCode('DEL'),
-    agentId: input.agentId ?? user.id,
-  }),
+  beforeCreate: async (input, user) => {
+    // A property that came from another consultant brings them into the deal.
+    const listing = input.consultantId ? null : await prisma.listing.findUnique({ where: { id: input.listingId }, select: { property: { select: { consultantId: true } } } });
+    return {
+      ...input,
+      code: await nextCode('DEL'),
+      agentId: input.agentId ?? user.id,
+      consultantId: input.consultantId ?? listing?.property.consultantId ?? undefined,
+    };
+  },
   afterUpdate: async (row, existing, _input, user) => {
     if (row.stage !== existing.stage) {
       await activity({ entityType: 'deal', entityId: row.id, userId: user.id, action: 'Stage changed', detail: `${existing.stage} → ${row.stage}` });
@@ -584,11 +589,12 @@ export const consultantResource: ResourceDef = {
    * which is the right outcome for a request that no longer has a requester.
    */
   beforeDelete: async (existing) => {
-    const [users, deals, commissions, leads] = await Promise.all([
+    const [users, deals, commissions, leads, properties] = await Promise.all([
       prisma.user.count({ where: { consultantId: existing.id } }),
       prisma.deal.count({ where: { consultantId: existing.id } }),
       prisma.commission.count({ where: { consultantId: existing.id } }),
       prisma.lead.count({ where: { consultantId: existing.id } }),
+      prisma.property.count({ where: { consultantId: existing.id } }),
     ]);
 
     const parts: string[] = [];
@@ -599,6 +605,7 @@ export const consultantResource: ResourceDef = {
     add(deals, 'deal');
     add(commissions, 'commission');
     add(leads, 'lead');
+    add(properties, 'property', 'properties');
 
     if (parts.length) {
       throw badRequest(

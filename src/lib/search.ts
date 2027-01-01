@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { FIELD_TYPES, ownerTypeFor } from './constants';
 import { PUBLIC_LISTING_WHERE } from './visibility';
 
 export type PublicQuery = {
@@ -17,6 +18,7 @@ export type PublicQuery = {
   baths?: string;
   furnishing?: string;
   facing?: string;
+  floors?: string; // floor numbers, e.g. '-1,0,1' or '3+' for the third and above (the Android app's filter)
   floorMin?: string;
   floorMax?: string;
   parking?: string;
@@ -84,6 +86,21 @@ export function buildPublicWhere(query: PublicQuery): Prisma.ListingWhereInput {
   const floorMax = numeric(query.floorMax);
   if (floorMin || floorMax || query.floorMin === '0') {
     property.floorNumber = { gte: query.floorMin === '0' ? 0 : floorMin, lte: floorMax };
+  }
+
+  // "Ground or 1st floor." Like bedrooms, it only narrows the types that sit on a floor,
+  // so a plot picked together with shops does not vanish.
+  if (query.floors) {
+    const wanted = query.floors.split(',').map((f) => f.trim()).filter((f) => /^-?\d{1,3}\+?$/.test(f)).slice(0, 12);
+    const floorless = (query.category ?? '').split(',').map((s) => s.trim()).filter((s) => s && !FIELD_TYPES.floorNumber.includes(ownerTypeFor(s) ?? ''));
+    if (wanted.length) {
+      and.push({
+        OR: [
+          ...wanted.map((f) => ({ property: { floorNumber: f.endsWith('+') ? { gte: parseInt(f, 10) } : f === '-1' ? { lt: 0 } : parseInt(f, 10) } })),
+          ...(floorless.length ? [{ property: { category: { slug: { in: floorless } } } }] : []),
+        ],
+      });
+    }
   }
 
   const areaMin = numeric(query.areaMin);

@@ -26,7 +26,7 @@ export const GET = route(async (_req: NextRequest, { params }: { params: { id: s
 const PROPERTY_BOXES = [
   'colony', 'landmark', 'addressLine', 'mapLink', 'latitude', 'longitude', 'plotArea', 'builtUpArea', 'superBuiltArea', 'carpetArea',
   'floorNumber', 'totalFloors', 'bedrooms', 'bathrooms', 'balconies', 'parkingCovered', 'furnishing', 'facing', 'constructionYear',
-  'ownerExpectation', 'minimumPrice', 'privateNotes', 'ownerId',
+  'ownerExpectation', 'minimumPrice', 'privateNotes', 'ownerId', 'consultantId', 'consultantSharePct',
 ] as const;
 const LISTING_BOXES = ['publicDescription', 'securityDeposit', 'maintenance'] as const;
 const PRIVATE: string[] = ['ownerExpectation', 'minimumPrice', 'privateNotes'];

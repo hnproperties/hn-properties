@@ -293,6 +293,12 @@ model Property {
   ownerId String?
   owner   Owner?  @relation(fields: [ownerId], references: [id])
 
+  /// The outside consultant who gave us this property, and their part of our fee in
+  /// percent (50 is half and half). PRIVATE: staff only.
+  consultantId       String?
+  consultant         Consultant? @relation(fields: [consultantId], references: [id], onDelete: SetNull)
+  consultantSharePct Decimal?    @db.Decimal(5, 2)
+
   assignedToId String?
   assignedTo   User?   @relation("PropertyAssignee", fields: [assignedToId], references: [id])
   createdById  String?
@@ -314,6 +320,7 @@ model Property {
   @@index([categoryId, locationId])
   @@index([assignedToId])
   @@index([ownerId])
+  @@index([consultantId])
 }
 
 // ─────────────────────────────────────────────────────────── listing (market face)
@@ -1038,6 +1045,7 @@ model Consultant {
 
   users          User[]
   collaborations Collaboration[]
+  properties     Property[]
   leads          Lead[]
   deals          Deal[]
   commissions    Commission[]

@@ -118,6 +118,8 @@ export const propertySchema = z.object({
   // cannot store as null.
   title: z.string().trim().max(200).optional(),
   summary: text.optional(),
+  consultantId: str(60).optional(),
+  consultantSharePct: blankToUndefined(z.coerce.number().min(0).max(100)).optional(),
   categoryId: str(60).optional(),
   locationId: str(60).optional(),
   colony: str(120).optional(),

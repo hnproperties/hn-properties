@@ -109,7 +109,8 @@ export function wantOf(r: any) {
 export const ACTIVE = ['DISCUSSION', 'NEGOTIATION', 'TOKEN', 'AGREEMENT', 'REGISTRATION'] as any;
 
 export const DEAL_INCLUDE = {
-  listing: { select: { ...LISTING_SELECT, status: true, propertyId: true } },
+  listing: { select: { ...LISTING_SELECT, status: true, propertyId: true, property: { select: { ...LISTING_SELECT.property.select, consultantId: true, consultantSharePct: true } } } },
+  consultant: { select: { id: true, contactName: true, phone: true, whatsapp: true } },
   buyer: { select: { id: true, name: true, phone: true, whatsapp: true } },
   seller: { select: { id: true, name: true, phone: true, whatsapp: true } },
   agent: { select: { id: true, name: true } },
@@ -131,6 +132,14 @@ export function dealOf(d: any, user: CurrentUser) {
     listingStatus: d.listing?.status ?? null,
     buyer: d.buyer,
     seller: d.seller && { id: d.seller.id, name: d.seller.name, phone: phone ? d.seller.phone : null, whatsapp: phone ? d.seller.whatsapp : null },
+    consultant:
+      d.consultant && sees(user, 'consultant')
+        ? {
+            id: d.consultant.id, name: d.consultant.contactName, phone: d.consultant.phone, whatsapp: d.consultant.whatsapp,
+            // The share was agreed for the property, with the consultant who gave it.
+            share: d.listing?.property?.consultantId === d.consultant.id ? num(d.listing.property.consultantSharePct) : null,
+          }
+        : null,
     asking: num(d.askingPrice),
     agreed: num(d.agreedPrice),
     rent: num(d.monthlyRent),

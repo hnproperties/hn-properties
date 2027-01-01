@@ -8,6 +8,7 @@ import ShareButtons from '@/components/ShareButtons';
 import { getListingByPublicId, getSimilar, incrementView } from '@/lib/public-data';
 import { whatsappListingMessage } from '@/lib/messaging';
 import { inr, inrFull, area, ratePerUnit, coverFirst, shortDate, type MediaItem } from '@/lib/format';
+import OpenInApp from '@/components/OpenInApp';
 import { floorLine, label, site, waLink, placeLine } from '@/lib/constants';
 
 export const dynamic = 'force-dynamic';
@@ -85,6 +86,7 @@ export default async function PropertyPage({ params }: { params: { publicId: str
   return (
     <div className="wrap py-8">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <OpenInApp path={`/property/${listing.publicId}`} />
 
       <nav className="mb-6 text-sm text-[var(--muted)]">
         <Link href={isRent ? '/rent' : '/buy'} className="link-underline">{isRent ? 'Rent' : 'Buy'}</Link>

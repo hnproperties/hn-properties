@@ -71,6 +71,7 @@ export const FULL_INCLUDE = {
   category: { select: { id: true, name: true, segment: true } },
   location: { select: { id: true, name: true } },
   owner: { select: { id: true, name: true, phone: true, whatsapp: true, lastContactAt: true } },
+  consultant: { select: { id: true, contactName: true, phone: true, whatsapp: true } },
   assignedTo: { select: { id: true, name: true } },
   createdBy: { select: { name: true } },
   media: { orderBy: [{ sortOrder: 'asc' as const }, { createdAt: 'asc' as const }] },
@@ -119,6 +120,7 @@ export function fullOf(p: any, listingId: string | null, user: CurrentUser) {
   const seen = p.verifications?.[0];
   const asked = p.statusRequests?.[0];
   const edit = can(user, 'property.edit');
+  const partner = can(user, 'consultant.view') || can(user, 'consultant.view.all');
 
   return {
     id: p.id,
@@ -154,6 +156,7 @@ export function fullOf(p: any, listingId: string | null, user: CurrentUser) {
       whatsapp: phone ? p.owner.whatsapp : null,
       lastContactAt: p.owner.lastContactAt,
     },
+    consultant: partner && p.consultant ? { id: p.consultant.id, name: p.consultant.contactName, phone: p.consultant.phone, whatsapp: p.consultant.whatsapp, share: num(p.consultantSharePct) } : null,
     checks: {
       availability: !!seen?.availability,
       ownerIdSeen: !!seen?.ownerIdSeen,
@@ -161,7 +164,7 @@ export function fullOf(p: any, listingId: string | null, user: CurrentUser) {
       docsReceived: !!seen?.docsReceived,
       photosOurs: !!seen?.photosOurs,
     },
-    ownerRequest: asked && edit && p.listings.some((l: any) => LIVE.includes(l.status)) ? { id: asked.id, requested: asked.requested, note: asked.note, at: asked.createdAt } : null,
+    ownerRequest: asked && edit && (asked.requested === 'PUBLISHED' || p.listings.some((l: any) => LIVE.includes(l.status))) ? { id: asked.id, requested: asked.requested, note: asked.note, at: asked.createdAt } : null,
     form: edit
       ? {
           categoryId: p.categoryId, categoryName: p.category?.name ?? null,
@@ -174,6 +177,7 @@ export function fullOf(p: any, listingId: string | null, user: CurrentUser) {
           parkingCovered: p.parkingCovered, furnishing: p.furnishing, facing: p.facing, constructionYear: p.constructionYear,
           amenities: p.amenities,
           ownerExpectation: own ? num(p.ownerExpectation) : null, minimumPrice: own ? num(p.minimumPrice) : null, privateNotes: own ? p.privateNotes : null,
+          consultantSharePct: partner ? num(p.consultantSharePct) : null,
           listingType: listing?.listingType ?? null, publicTitle: listing?.publicTitle ?? p.title,
           publicDescription: listing?.publicDescription ?? p.summary ?? null,
           price: num(listing?.price), isNegotiable: listing?.isNegotiable ?? true,
